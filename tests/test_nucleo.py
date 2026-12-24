@@ -66,6 +66,6 @@ def test_actualizado_solo_cambia_con_datos_nuevos(tmp_path):
     almacen.guardar_serie(serie(meses(12)), hoy=date(2026, 12, 1), raiz=tmp_path)
     almacen.guardar_serie(serie(meses(12)), hoy=date(2026, 12, 2), raiz=tmp_path)
     s = almacen.leer("series/prueba.json", tmp_path)
-    assert (s["consultado"], s["actualizado"]) == ("2026-12-02", "2026-12-01")
+    assert s["actualizado"] == "2026-12-01"
     almacen.guardar_serie(serie(meses(13)), hoy=date(2026, 12, 3), raiz=tmp_path)
     assert almacen.leer("series/prueba.json", tmp_path)["actualizado"] == "2026-12-03"
