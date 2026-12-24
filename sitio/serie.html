@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serie | Data Ecuador</title>
+  <meta name="description" content="Ficha de una serie económica de Ecuador: último dato, gráfico, estadísticas y descargas.">
+  <meta property="og:title" content="Serie | Data Ecuador">
+  <meta property="og:description" content="Ficha de una serie económica de Ecuador: último dato, gráfico, estadísticas y descargas.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/serie.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
+        <a href="explorador.html">Explorador</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="metodologia.html">Metodología</a>
+      </nav>
+    </div>
+  </header>
+  <div class="apertura ficha">
+    <div class="ancho">
+      <div>
+        <p class="migas" id="migas"></p>
+        <h1>Serie</h1>
+      </div>
+      <div class="botones" id="acciones"></div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <div class="ancho ficha-cuerpo">
+      <section aria-label="Gráfico" class="principal">
+        <div class="encabezado" id="cifra"></div>
+        <div class="controles"><div id="rango"></div></div>
+        <div class="grafico" id="grafico"><p class="vacio">Cargando datos…</p></div>
+        <div id="navegador" class="grafico"></div>
+        <p class="unidad" id="ventana"></p>
+        <div class="controles"><div class="segmento" id="modo" role="group" aria-label="Transformación"></div></div>
+        <div class="descargas">
+          <button class="boton" type="button" id="xlsx">Descargar Excel con fórmulas</button>
+          <button class="boton claro" type="button" id="csv">Descargar CSV</button>
+        </div>
+        <h2>Datos recientes</h2>
+        <div id="recientes"></div>
+      </section>
+      <aside>
+        <h2>Cifras clave</h2>
+        <dl class="datos" id="cifras"></dl>
+        <h2>Sobre la serie</h2>
+        <dl class="datos texto-largo" id="origen"></dl>
+        <h2>Series relacionadas</h2>
+        <ul class="cercanas" id="cercanas"></ul>
+      </aside>
+    </div>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

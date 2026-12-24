@@ -49,3 +49,23 @@ test("el resumen compara con periodos explícitos y conserva el signo", async ()
   // Si falta el mes anterior no se compara con otro.
   assert.deepEqual(resumen({ frecuencia: "M", tipo: "nivel", datos: [["2026-08", 1], ["2026-10", 2]] }).comparaciones, []);
 });
+
+const flujo = (n, f = (i) => 100) => ({ tipo: "nivel", frecuencia: "M", unidad: "u", flujo: true, datos: Array.from({ length: n }, (_, i) => [desplazar("2024-01", i), f(i)]) });
+test("suma móvil de 12 meses y su variación", async () => {
+  const { admite, sumaMovil } = await import("../sitio/js/series.js");
+  const x = flujo(24, (i) => (i < 12 ? 100 : 110));
+  assert.equal(sumaMovil(x)[10][1], null);
+  assert.equal(sumaMovil(x)[11][1], 1200);
+  assert.ok(Math.abs(transformar(x, "var_suma12").datosT[23][1] - 10) < 1e-9);
+  x.datos[5][1] = null; // con un mes faltante no hay suma
+  assert.equal(sumaMovil(x)[11][1], null);
+  assert.equal(transformar(x, "var_suma12").datosT[23][1], null);
+  assert.equal(admite.suma12({ tipo: "nivel", flujo: false }), false);
+});
+test("un dato diario se compara con la misma fecha del año anterior o la última previa", async () => {
+  const { resumen } = await import("../sitio/js/series.js");
+  const d = { tipo: "tasa", dif: "puntos básicos", frecuencia: "D", datos: [["2025-12-19", 500], ["2025-12-24", 510], ["2026-12-22", 541], ["2026-12-23", 546]] };
+  assert.deepEqual(resumen(d).comparaciones, [{ periodo: "2026-12-22", valor: 5, unidad: "puntos básicos" }, { periodo: "2025-12-19", valor: 46, unidad: "puntos básicos" }]);
+  d.datos[0][0] = "2025-12-01"; // demasiado lejos: no se compara
+  assert.equal(resumen(d).comparaciones.length, 1);
+});

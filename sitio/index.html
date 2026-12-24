@@ -21,14 +21,20 @@
   <header class="cabecera">
     <div class="ancho">
       <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
       <nav class="menu" aria-label="Principal">
         <a href="index.html" aria-current="page">Hoy</a>
         <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
         <a href="explorador.html">Explorador</a>
         <a href="calendario.html">Calendario</a>
         <a href="metodologia.html">Metodología</a>
       </nav>
-      <button class="tema" type="button">Modo oscuro</button>
     </div>
   </header>
   <div class="apertura">
@@ -42,7 +48,15 @@
   </div>
   <main id="contenido">
     <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <section class="cinta" aria-label="Datos diarios"><ul class="ancho" id="cinta"></ul></section>
+    <div class="ancho controles"><div id="rango"></div></div>
     <section class="ancho indicadores" id="indicadores" aria-label="Indicadores principales"><p class="vacio">Cargando datos…</p></section>
+    <section class="seccion">
+      <div class="ancho">
+        <h2>Mi lista</h2>
+        <div id="mi-lista"></div>
+      </div>
+    </section>
     <section class="seccion tono">
       <div class="ancho">
         <h2>Ocho sectores</h2>

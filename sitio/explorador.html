@@ -21,14 +21,20 @@
   <header class="cabecera">
     <div class="ancho">
       <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
       <nav class="menu" aria-label="Principal">
         <a href="index.html">Hoy</a>
         <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
         <a href="explorador.html" aria-current="page">Explorador</a>
         <a href="calendario.html">Calendario</a>
         <a href="metodologia.html">Metodología</a>
       </nav>
-      <button class="tema" type="button">Modo oscuro</button>
     </div>
   </header>
   <div class="apertura">
@@ -57,13 +63,11 @@
             <button type="button" value="nivel">Nivel</button>
             <button type="button" value="var_previa">Variación mensual</button>
             <button type="button" value="var_anual">Variación anual</button>
+            <button type="button" value="suma12">Suma 12 meses</button>
+            <button type="button" value="var_suma12">Variación de la suma</button>
             <button type="button" value="base100">Base 100</button>
           </div>
-        <div class="segmento" id="rango" role="group" aria-label="Periodo del gráfico">
-          <button type="button" value="5">5 años</button>
-          <button type="button" value="10" aria-pressed="true">10 años</button>
-          <button type="button" value="0">Todo</button>
-        </div>
+        <div id="rango"></div>
           <div id="campo-base" hidden><label for="base">Mes base</label><input class="campo" id="base" type="month"></div>
         </div>
         <p class="mensaje" id="aviso" role="status" hidden></p>

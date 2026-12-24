@@ -1,10 +1,16 @@
 import { html, temporal } from "./grafico.js";
-import { $, PALETA, color, datos, descargar, fallo, pieFuente, serie, tabla } from "./marco.js";
+import { $, PALETA, buscar, color, datos, descargar, fallo, pieFuente, serie, tabla } from "./marco.js";
 import { FRECUENCIAS, admite, fechaFin, fechaInicio, nombrePeriodo, transformar, ultimo } from "./series.js";
+import { RANGOS, control, limites, recortar } from "./tiempo.js";
 
-const MAXIMO = 5, limpio = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const MAXIMO = 5, MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 const url = new URLSearchParams(location.search);
-const estado = { ids: (url.get("s") ?? "crudo-oriente,crudo-wti").split(",").filter(Boolean).slice(0, MAXIMO), modo: url.get("modo") ?? "nivel", anios: +(url.get("anios") ?? 10), base: url.get("base") ?? "" };
+const estado = { ids: (url.get("s") ?? "crudo-oriente,crudo-wti").split(",").filter(Boolean).slice(0, MAXIMO), modo: url.get("modo") ?? "nivel", rango: rangoDe(url), base: url.get("base") ?? "" };
+function rangoDe(u) {
+  const [desde, hasta] = ["desde", "hasta"].map((k) => (MES.test(u.get(k) ?? "") ? u.get(k) : ""));
+  return desde || hasta ? { desde, hasta } : { clave: RANGOS[u.get("r")] ? u.get("r") : "10A" };
+}
+let nombres = {};
 const colores = new Map(); // el color sigue a la serie: quitar una no repinta las demás
 let catalogo = [], turno = 0;
 
@@ -19,8 +25,8 @@ function alternar(id) {
   listar(); dibujar();
 }
 function listar() {
-  const palabras = limpio($("#busca").value).split(/\s+/).filter(Boolean), sector = $("#sector").value;
-  const r = catalogo.filter((s) => (!sector || s.sector === sector) && palabras.every((p) => s.indice.includes(p)));
+  const texto = $("#busca").value.trim(), sector = $("#sector").value, base = catalogo.filter((s) => !sector || s.sector === sector);
+  const r = texto ? buscar(base, texto, nombres) : base;
   $("#cuenta").textContent = `${r.length} ${r.length === 1 ? "serie" : "series"}`;
   $("#resultados").replaceChildren(...(r.length ? r.map((s) => html("button", { type: "button", style: `--color:${color(s.sector)}`, "aria-pressed": String(estado.ids.includes(s.id)), onclick: () => alternar(s.id) },
     html("span", {}, s.nombre), html("small", {}, `${s.unidad}. Frecuencia ${FRECUENCIAS[s.frecuencia]}, hasta ${nombrePeriodo(ultimo(s.ultimos)?.periodo ?? s.desde)}`))) : [html("p", {}, "Ninguna serie coincide. Pruebe con otra palabra o elija todos los sectores.")]));
@@ -32,7 +38,7 @@ const periodoBase = (s, base) => {
   return s.datos.find(([p, v]) => v !== null && (p.length === 10 ? fechaInicio(p) >= t && fechaInicio(p) < t + 32 * 864e5 : fechaInicio(p) <= t && fechaFin(p) >= t))?.[0] ?? null;
 };
 async function dibujar() {
-  const mio = ++turno, consulta = new URLSearchParams({ s: estado.ids.join(","), modo: estado.modo, anios: estado.anios, ...(estado.modo === "base100" && estado.base ? { base: estado.base } : {}) });
+  const mio = ++turno, consulta = new URLSearchParams({ s: estado.ids.join(","), modo: estado.modo, ...(estado.rango.clave ? { r: estado.rango.clave } : Object.fromEntries(Object.entries(estado.rango).filter((x) => x[1]))), ...(estado.modo === "base100" && estado.base ? { base: estado.base } : {}) });
   history.replaceState(null, "", `?${consulta.toString().replaceAll("%2C", ",")}`);
   const series = await Promise.all(estado.ids.map(serie));
   if (mio !== turno) return;
@@ -43,17 +49,15 @@ async function dibujar() {
     if (b.value === "var_previa") b.textContent = unica === "anual" ? "Variación del periodo" : unica ? `Variación ${unica}` : "Variación del periodo";
     b.disabled = b.value !== estado.modo && series.length > 0 && !series.some((s) => admite[b.value](s));
   });
-  document.querySelectorAll("#rango button").forEach((b) => b.setAttribute("aria-pressed", String(+b.value === estado.anios)));
   const avisos = [], lugar = $("#graficos");
   $("#campo-base").hidden = estado.modo !== "base100";
   document.querySelectorAll(".descargas button").forEach((b) => (b.disabled = !series.length));
   if (!series.length) { $("#aviso").hidden = true; lugar.replaceChildren(html("p", { clase: "vacio" }, "Elija al menos una serie de la lista.")); return; }
 
-  const fin = Math.max(...series.map((s) => fechaFin(ultimo(s.datos).periodo))), corte = estado.anios ? fin - estado.anios * 365.25 * 864e5 : 0;
-  const visibles = (d) => d.filter(([p]) => fechaFin(p) > corte);
+  const fin = Math.max(...series.map((s) => fechaFin(ultimo(s.datos).periodo))), corte = limites(estado.rango, fin)[0];
   if (estado.modo === "base100") {
     const aptas = series.filter((s) => admite.base100(s));
-    const inicio = Math.max(corte, ...aptas.map((s) => fechaInicio(s.datos.find((d) => d[1] > 0)[0])));
+    const inicio = Math.max(Number.isFinite(corte) ? corte : 0, ...aptas.map((s) => fechaInicio(s.datos.find((d) => d[1] > 0)[0])));
     const valida = estado.base && aptas.every((s) => periodoBase(s, estado.base));
     if (!valida) estado.base = new Date(inicio + 32 * 864e5).toISOString().slice(0, 7);
     $("#base").value = estado.base;
@@ -61,7 +65,7 @@ async function dibujar() {
   const bases = {}, listas = [];
   for (const s of series) {
     if (!admite[estado.modo](s)) {
-      avisos.push(`${s.nombre}: ${estado.modo === "base100" ? "no admite índice base 100 porque es una tasa o puede ser negativa" : "no tiene un mismo periodo del año anterior exacto por ser semanal"}.`);
+      avisos.push(`${s.nombre}: ${{ base100: "no admite índice base 100 porque es una tasa o puede ser negativa", suma12: "no se suma en 12 meses porque no es un flujo mensual o trimestral", var_suma12: "no admite la variación de la suma de 12 meses porque no es un flujo positivo" }[estado.modo]}.`);
       continue;
     }
     if (estado.modo === "base100") {
@@ -79,7 +83,7 @@ async function dibujar() {
   if (grupos.size > 1) avisos.push("Las series tienen unidades distintas y se muestran en gráficos separados. Para verlas juntas, use una variación o el índice base 100.");
   $("#aviso").textContent = avisos.join(" "); $("#aviso").hidden = !avisos.length;
   lugar.replaceChildren(...[...grupos].map(([unidad, g]) => {
-    const caja = html("div", { clase: "grafico" }), puntos = g.map((s) => visibles(s.datosT)), conDato = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
+    const caja = html("div", { clase: "grafico" }), puntos = g.map((s) => recortar(s, estado.rango, { t: fin, datos: s.datosT })), conDato = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
     const titulo = g.length === 1 ? g[0].nombre : g.map((s) => s.corto).join(", ");
     const nodo = html("figure", { clase: "panel" }, html("h2", {}, titulo), html("p", { clase: "unidad" }, `${unidad[0].toUpperCase()}${unidad.slice(1)}${conDato.length ? `. ${nombrePeriodo(conDato[0])} a ${nombrePeriodo(conDato.at(-1))}` : ""}`),
       g.length > 1 ? html("ul", { clase: "leyenda breve" }, ...g.map((s) => html("li", {}, html("i", { style: `background:${colorDe(s.id)}` }), s.corto))) : null,
@@ -95,15 +99,15 @@ async function dibujar() {
 
 try {
   const [c, { sectores }] = await Promise.all([datos("catalogo.json"), datos("sectores.json")]);
-  const nombres = Object.fromEntries(sectores.map((s) => [s.id, s.nombre]));
-  catalogo = c.series.map((s) => ({ ...s, indice: limpio(`${s.nombre} ${s.corto} ${nombres[s.sector]} ${s.unidad} ${s.fuente}`) }));
+  nombres = Object.fromEntries(sectores.map((s) => [s.id, s.nombre]));
+  catalogo = c.series;
   estado.ids = estado.ids.filter((id) => catalogo.some((s) => s.id === id));
-  if (!["nivel", "var_previa", "var_anual", "base100"].includes(estado.modo)) estado.modo = "nivel";
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(estado.base)) estado.base = "";
+  if (!["nivel", "var_previa", "var_anual", "suma12", "var_suma12", "base100"].includes(estado.modo)) estado.modo = "nivel";
+  if (!MES.test(estado.base)) estado.base = "";
   $("#sector").append(...sectores.map((s) => html("option", { value: s.id }, s.nombre)));
   $("#busca").addEventListener("input", listar); $("#sector").addEventListener("change", listar);
   document.querySelectorAll("#modo button").forEach((b) => b.addEventListener("click", () => { estado.modo = b.value; dibujar(); }));
-  document.querySelectorAll("#rango button").forEach((b) => b.addEventListener("click", () => { estado.anios = +b.value; dibujar(); }));
+  $("#rango").replaceChildren(control({ claves: ["6M", "1A", "3A", "5A", "10A", "TODO"], inicial: estado.rango, alCambiar: (r) => { estado.rango = r; dibujar(); } }).nodo);
   $("#base").addEventListener("change", (e) => { estado.base = e.target.value; dibujar(); });
   listar(); await dibujar();
 } catch (e) { fallo($("#graficos"), e); }

@@ -21,14 +21,20 @@
   <header class="cabecera">
     <div class="ancho">
       <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
       <nav class="menu" aria-label="Principal">
         <a href="index.html">Hoy</a>
         <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
         <a href="explorador.html">Explorador</a>
         <a href="calendario.html" aria-current="page">Calendario</a>
         <a href="metodologia.html">Metodología</a>
       </nav>
-      <button class="tema" type="button">Modo oscuro</button>
     </div>
   </header>
   <div class="apertura">

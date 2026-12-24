@@ -39,6 +39,11 @@ function dominio(valores, conCero) {
 function marcasTiempo(t0, t1, ancho, anual) {
   const a0 = new Date(t0).getUTCFullYear(), a1 = new Date(t1).getUTCFullYear();
   const caben = Math.max(2, Math.floor(ancho / 52)), anios = a1 - a0 + 1;
+  if ((t1 - t0) / 864e5 < 75) {
+    const dias = (t1 - t0) / 864e5, paso = Math.max(1, Math.ceil(dias / Math.max(2, Math.floor(ancho / 62)))), r = [];
+    for (let d = Math.ceil(t0 / 864e5); d * 864e5 <= t1; d += paso) r.push([d * 864e5, nombrePeriodo(new Date(d * 864e5).toISOString().slice(0, 10)).slice(0, -5)]);
+    return r;
+  }
   if ((t1 - t0) / 864e5 < 800) {
     const meses = Math.ceil((t1 - t0) / 2.63e9), paso = [1, 2, 3, 4, 6, 12].find((p) => meses / p <= Math.max(2, Math.floor(ancho / 66))) ?? 12, r = [];
     for (let m = 0; m <= meses + 1; m++) {
@@ -52,7 +57,7 @@ function marcasTiempo(t0, t1, ancho, anual) {
   return r;
 }
 
-const SALTO = { S: 16 * 864e5, M: 45 * 864e5, T: 135 * 864e5, A: 550 * 864e5 };
+const SALTO = { D: 12 * 864e5, S: 16 * 864e5, M: 45 * 864e5, T: 135 * 864e5, A: 550 * 864e5 };
 /** Parte la serie donde falta un dato: la línea nunca une periodos separados por un vacío. */
 function tramos(s) {
   const r = []; let t = [], previa = null;
@@ -109,8 +114,13 @@ export function temporal(caja, series, op = {}) {
     if (op.mini) {
       const a = new Date(t0).getUTCFullYear(), b = new Date(t1).getUTCFullYear();
       svg.append(nodo("text", { x: M.l, y: H - 2, class: "eje" }, a), nodo("text", { x: W - M.r, y: H - 2, class: "eje", "text-anchor": "end" }, b === a ? "" : b));
-    } else for (const [t, texto] of marcasTiempo(t0, t1, W - M.l - M.r, series.every((s) => s.frecuencia === "A"))) {
-      const x = X(t), ancla = x < M.l + 14 ? "start" : x > W - M.r - 14 ? "end" : "middle";
+    }
+    let previa = null;
+    if (!op.mini) for (const [t, texto] of marcasTiempo(t0, t1, W - M.l - M.r, series.every((s) => s.frecuencia === "A"))) {
+      const x = X(t);
+      const ancla = x < M.l + 14 ? "start" : x > W - M.r - 14 ? "end" : "middle", largo = texto.length * 6.4, inicio = ancla === "start" ? x : ancla === "end" ? x - largo : x - largo / 2;
+      if (previa !== null && inicio < previa + 6) continue;
+      previa = inicio + largo;
       svg.append(nodo("text", { x, y: H - 6, class: "eje", "text-anchor": ancla }, texto));
     }
     if (y0 < 0 && y1 > 0 || barras) svg.append(nodo("line", { x1: M.l, x2: W - M.r, y1: Y(0), y2: Y(0), class: "cero" }));
@@ -128,6 +138,7 @@ export function temporal(caja, series, op = {}) {
       }
     } else for (const s of con) {
       const partes = tramos(s);
+      if (op.area) for (const t of partes) if (t.length > 1) svg.append(nodo("path", { d: `M${X(t[0][0]).toFixed(1)},${H - M.b}L${t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")}L${X(t.at(-1)[0]).toFixed(1)},${H - M.b}Z`, fill: s.color, class: "area" }));
       svg.append(nodo("path", { d: partes.map((t) => "M" + t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")).join(""), fill: "none", stroke: s.color, class: op.mini ? "linea mini" : "linea" }));
       for (const t of partes) if (t.length === 1) svg.append(nodo("circle", { cx: X(t[0][0]), cy: Y(t[0][1]), r: 1.8, fill: s.color }));
       const [x, v] = partes.at(-1).at(-1);
@@ -188,12 +199,12 @@ export function comparacion(caja, filas, color, op = {}) {
     const W = Math.floor(caja.clientWidth);
     if (!W) return;
     const alto = 26, H = filas.length * alto + 6, nombreA = Math.min(W * 0.42, Math.max(...filas.map((f) => f.nombre.length)) * 7 + 8);
-    const dec = Math.max(...filas.map((f) => decimales(f.serie))), textos = filas.map((f) => numero(f.valor, dec)), vA = Math.max(...textos.map((t) => t.length)) * 7.4 + 10;
+    const dec = Math.max(...filas.map((f) => Math.abs(f.valor))) >= 1000 ? 0 : Math.max(1, ...filas.map((f) => decimales(f.serie))), textos = filas.map((f) => numero(f.valor, dec)), vA = Math.max(...textos.map((t) => t.length)) * 7.4 + 10;
     const min = Math.min(0, ...filas.map((f) => f.valor)), max = Math.max(0, ...filas.map((f) => f.valor));
     const izq = nombreA + (min < 0 ? vA : 4), der = max > 0 ? vA : 4, X = (v) => izq + ((v - min) / (max - min || 1)) * (W - izq - der);
     const svg = nodo("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": op.etiqueta });
     filas.forEach((f, i) => {
-      const y = i * alto + 5, a = X(Math.min(0, f.valor)), b = X(Math.max(0, f.valor)), g = nodo("g", { class: "fila" });
+      const y = i * alto + 5, a = X(Math.min(0, f.valor)), b = X(Math.max(0, f.valor)), g = nodo("a", { class: "fila", href: `serie.html?id=${f.serie.id}` });
       const corto = f.nombre.length * 7 > nombreA ? f.nombre.slice(0, Math.floor(nombreA / 7) - 1).trimEnd() + "…" : f.nombre;
       g.append(nodo("title", {}, `${f.serie.nombre}: ${textos[i]} ${f.serie.unidad}`), nodo("rect", { x: 0, y: y - 4, width: W, height: alto, class: "zona" }),
         nodo("text", { x: 0, y: y + 13, class: "nombre" }, corto), nodo("rect", { x: a, y, width: Math.max(1, b - a), height: 17, rx: 2, fill: color, class: f.valor < 0 ? "negativa" : undefined }),
@@ -204,6 +215,69 @@ export function comparacion(caja, filas, color, op = {}) {
     caja.replaceChildren(svg);
   };
   observar(caja, dibujar);
+}
+
+/**
+ * Navegador de fechas: la serie completa en pequeño con una ventana que se arrastra o se ajusta por los bordes.
+ * alMover([t0, t1]) recibe milisegundos. Devuelve ventana(t0, t1) para moverla desde los botones.
+ */
+export function navegador(caja, s, alMover) {
+  let sel = null, W = 0, a0 = 0, a1 = 1;
+  const H = 46, datos = s.puntos.filter((d) => d[1] !== null);
+  const X = (t) => ((t - a0) / (a1 - a0)) * W, T = (x) => a0 + (Math.max(0, Math.min(W, x)) / W) * (a1 - a0);
+  const minimo = () => Math.min((a1 - a0) / 2, { D: 12, S: 40, M: 150, T: 400, A: 1500 }[s.frecuencia] * 864e5);
+  let partes;
+  const pintar = () => {
+    if (!partes || !sel) return;
+    const [x0, x1] = sel.map(X);
+    partes.izq.setAttribute("width", Math.max(0, x0)); partes.der.setAttribute("x", x1); partes.der.setAttribute("width", Math.max(0, W - x1));
+    partes.centro.setAttribute("x", x0); partes.centro.setAttribute("width", Math.max(0, x1 - x0));
+    partes.asas.forEach((g, i) => {
+      g.setAttribute("transform", `translate(${Math.max(5, Math.min(W - 5, [x0, x1][i]))},0)`);
+      g.setAttribute("aria-valuenow", Math.round(sel[i] / 864e5)); g.setAttribute("aria-valuetext", new Date(sel[i]).toISOString().slice(0, 10));
+    });
+  };
+  const fijar = (n0, n1, quien) => {
+    const m = minimo();
+    if (quien === "izq") n0 = Math.min(n0, n1 - m); else if (quien === "der") n1 = Math.max(n1, n0 + m);
+    sel = [Math.max(a0, n0), Math.min(a1, n1)]; pintar();
+  };
+  const dibujar = () => {
+    W = Math.floor(caja.clientWidth);
+    if (!W || datos.length < 2) return;
+    a0 = posicion(datos[0][0]); a1 = posicion(datos.at(-1)[0]);
+    sel ??= [a0, a1];
+    const v = datos.map((d) => d[1]), y0 = Math.min(...v), y1 = Math.max(...v), Y = (x) => H - 4 - ((x - y0) / (y1 - y0 || 1)) * (H - 10);
+    const svg = nodo("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: "navegador", "aria-label": "Ventana de fechas" });
+    partes = { izq: nodo("rect", { x: 0, y: 0, height: H, class: "velo" }), der: nodo("rect", { y: 0, height: H, class: "velo" }), centro: nodo("rect", { y: 0.5, height: H - 1, class: "ventana" }),
+      asas: ["Inicio", "Fin"].map((n) => {
+        const g = nodo("g", { class: "asa", tabindex: 0, role: "slider", "aria-label": n, "aria-valuemin": Math.round(a0 / 864e5), "aria-valuemax": Math.round(a1 / 864e5) });
+        g.append(nodo("rect", { x: -14, y: 0, width: 28, height: H, fill: "transparent" }), nodo("rect", { x: -4, y: H / 2 - 12, width: 8, height: 24, rx: 3, class: "tirador" }));
+        return g;
+      }) };
+    svg.append(...tramos({ ...s, puntos: datos }).map((t) => nodo("path", { d: "M" + t.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("L"), fill: "none", stroke: s.color, "stroke-width": 1.3 })), partes.izq, partes.der, partes.centro, ...partes.asas);
+    const arrastrar = (el, quien) => el.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault(); el.setPointerCapture(ev.pointerId);
+      const x0 = ev.clientX, [s0, s1] = sel, escala = (a1 - a0) / svg.getBoundingClientRect().width;
+      const mover = (e) => {
+        let d = (e.clientX - x0) * escala;
+        if (quien === "centro") { d = Math.max(a0 - s0, Math.min(a1 - s1, d)); fijar(s0 + d, s1 + d); } else fijar(quien === "izq" ? s0 + d : s0, quien === "der" ? s1 + d : s1, quien);
+        alMover([...sel]);
+      };
+      const soltar = () => { el.removeEventListener("pointermove", mover); el.removeEventListener("pointerup", soltar); el.removeEventListener("pointercancel", soltar); };
+      el.addEventListener("pointermove", mover); el.addEventListener("pointerup", soltar); el.addEventListener("pointercancel", soltar);
+    });
+    arrastrar(partes.centro, "centro"); arrastrar(partes.asas[0], "izq"); arrastrar(partes.asas[1], "der");
+    partes.asas.forEach((g, i) => g.addEventListener("keydown", (ev) => {
+      const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+      if (!d) return;
+      ev.preventDefault(); const p = (a1 - a0) / 60 * d;
+      i ? fijar(sel[0], sel[1] + p, "der") : fijar(sel[0] + p, sel[1], "izq"); alMover([...sel]);
+    }));
+    caja.replaceChildren(svg); pintar();
+  };
+  observar(caja, dibujar);
+  return (t0, t1) => { sel = [Math.max(a0, t0), Math.min(a1, t1)]; pintar(); };
 }
 
 const pendientes = new Map();

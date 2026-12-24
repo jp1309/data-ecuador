@@ -1,8 +1,8 @@
 // Arma el CSV y el libro de Excel a partir de las series elegidas en el explorador.
 import { ESTILO as E, columna, libro } from "./excel.js";
-import { FRECUENCIAS, admite, desplazar, transformar } from "./series.js";
+import { FRECUENCIAS, admite, anterior, posiciones, transformar } from "./series.js";
 
-const MODOS = { nivel: "Nivel", var_previa: "Variación frente al periodo anterior", var_anual: "Variación anual", base100: "Índice base 100" };
+const MODOS = { nivel: "Nivel", var_previa: "Variación frente al periodo anterior", var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", base100: "Índice base 100" };
 
 export function csv(transformadas) {
   const q = (t) => (/[",\n]/.test(t) ? `"${String(t).replaceAll('"', '""')}"` : t);
@@ -21,10 +21,10 @@ export function excel(series, { bases = {}, hoy }) {
     while (usadas.has(nombre)) nombre = nombre.slice(0, 28) + ` ${k}`;
     usadas.add(nombre);
     const relativa = s.tipo === "nivel" || s.tipo === "indice";
-    const modos = ["var_previa", "var_anual", "base100"].filter((m) => admite[m](s));
+    const modos = ["var_previa", "var_anual", "suma12", "var_suma12", "base100"].filter((m) => admite[m](s));
     const base = bases[s.id] ?? s.datos.find(([, v]) => v > 0)?.[0];
     const calculadas = Object.fromEntries(modos.map((m) => [m, transformar(s, m, base)]));
-    const F0 = 8, fila = new Map(s.datos.map(([p], i) => [p, F0 + i])), fin = F0 + s.datos.length - 1;
+    const F0 = 8, indice = posiciones(s), n = s.frecuencia === "T" ? 4 : 12, fin = F0 + s.datos.length - 1;
     const filas = [
       [{ v: s.nombre, e: E.titulo }],
       ["Unidad", s.unidad], ["Fuente", `${s.fuente}. ${s.fuente_url}`], ["Actualizado", s.actualizado],
@@ -37,8 +37,10 @@ export function excel(series, { bases = {}, hoy }) {
       filas.push([{ v: p }, { v, e: E.entrada }, ...modos.map((m) => {
         const res = calculadas[m]?.datosT[i][1] ?? null;
         if (m === "base100") return { f: `IF(ISNUMBER(B${r}),B${r}/INDEX($B$${F0}:$B$${fin},MATCH($B$5,$A$${F0}:$A$${fin},0))*100,"")`, v: res ?? "", e: E.numero };
-        const pasos = m === "var_anual" ? { A: 1, T: 4, M: 12 }[s.frecuencia] : 1;
-        const q = desplazar(p, -pasos), a = q === null ? (i ? r - 1 : null) : fila.get(q);
+        if (m === "suma12") return i < n - 1 || res === null && s.datos.slice(i - n + 1, i + 1).every((d) => d[1] !== null) ? null
+          : { f: `IF(COUNT(B${r - n + 1}:B${r})=${n},SUM(B${r - n + 1}:B${r}),"")`, v: res ?? "", e: E.numero };
+        if (m === "var_suma12") return res === null ? null : { f: `(SUM(B${r - n + 1}:B${r})/SUM(B${r - 2 * n + 1}:B${r - n})-1)*100`, v: res, e: E.numero };
+        const j = anterior(s, indice, i, m === "var_anual"), a = j < 0 ? null : F0 + j;
         if (!a) return null; // sin periodo de comparación en la fuente
         const calc = relativa ? `(B${r}/B${a}-1)*100` : `B${r}-B${a}`;
         const cond = relativa ? `AND(ISNUMBER(B${r}),ISNUMBER(B${a}),N(B${a})>0)` : `AND(ISNUMBER(B${r}),ISNUMBER(B${a}))`;
@@ -66,4 +68,22 @@ export function excel(series, { bases = {}, hoy }) {
     ],
   };
   return libro([resumen, ...hojas]);
+}
+
+/** Libro del mapa de calor: datos de la fuente, suma de 12 meses y variación, estas dos con fórmulas. */
+export function mapaExcel(series, hoy) {
+  const periodos = [...new Set(series.flatMap((s) => s.datos.map((d) => d[0])))].sort(), F0 = 5;
+  const mapas = series.map((s) => new Map(s.datos)), valor = (k, i) => (i < 0 ? null : mapas[k].get(periodos[i]) ?? null);
+  const suma = (k, i) => { if (i < 11) return null; let a = 0; for (let j = i - 11; j <= i; j++) { const v = valor(k, j); if (v === null) return null; a += v; } return a; };
+  const cabeza = (titulo, nota) => [[{ v: titulo, e: E.titulo }], [{ v: nota, e: E.nota }], ["Unidad", ...series.map((s) => s.unidad)], ["Periodo", ...series.map((s) => s.nombre)].map((v) => ({ v, e: E.encabezado }))];
+  const hoja = (nombre, titulo, nota, celda) => ({ nombre, anchos: [14, ...series.map(() => 20)], fijar: F0 - 1, filas: [...cabeza(titulo, nota), ...periodos.map((p, i) => [p, ...series.map((_, k) => celda(k, i, columna(k + 1), F0 + i))])] });
+  return libro([
+    hoja("Datos", "Datos mensuales de la fuente", `Archivo generado el ${hoy}. Azul: dato de la fuente. Las celdas vacías son meses sin dato.`, (k, i) => ({ v: valor(k, i), e: E.entrada })),
+    hoja("Suma 12 meses", "Suma móvil de 12 meses", "Suma de los 12 meses que terminan en cada periodo. Vacía si falta algún mes.", (k, i, c, r) => (i < 11 ? null : { f: `IF(COUNT(Datos!${c}${r - 11}:${c}${r})=12,SUM(Datos!${c}${r - 11}:${c}${r}),"")`, v: suma(k, i) ?? "", e: E.numero })),
+    hoja("Variación", "Variación de la suma móvil de 12 meses (%)", "Suma de 12 meses frente a la suma de los 12 meses previos.", (k, i, c, r) => {
+      if (i < 23) return null;
+      const a = suma(k, i), b = suma(k, i - 12);
+      return { f: `IF(AND(ISNUMBER('Suma 12 meses'!${c}${r}),ISNUMBER('Suma 12 meses'!${c}${r - 12})),('Suma 12 meses'!${c}${r}/'Suma 12 meses'!${c}${r - 12}-1)*100,"")`, v: a !== null && b > 0 ? (a / b - 1) * 100 : "", e: E.numero };
+    }),
+  ]);
 }

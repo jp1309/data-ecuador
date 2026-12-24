@@ -21,14 +21,20 @@
   <header class="cabecera">
     <div class="ancho">
       <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
       <nav class="menu" aria-label="Principal">
         <a href="index.html">Hoy</a>
         <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
         <a href="explorador.html">Explorador</a>
         <a href="calendario.html">Calendario</a>
         <a href="metodologia.html" aria-current="page">Metodología</a>
       </nav>
-      <button class="tema" type="button">Modo oscuro</button>
     </div>
   </header>
   <div class="apertura">
@@ -51,11 +57,13 @@
         </ul>
         <h2>Fuentes</h2>
         <ul>
-          <li><strong>Banco Central del Ecuador (BCE), BCEData.</strong> Base de series de la que sale la mayoría de los datos: producto interno bruto (PIB), precios, comercio exterior, petróleo, finanzas públicas, dinero, crédito, tasas de interés y riesgo país.</li>
-          <li><strong>BCE, Reporte Monetario Semanal.</strong> Archivo de Excel con reservas internacionales, depósitos y crédito por semana, y el crédito mensual más reciente.</li>
+          <li><strong>Banco Central del Ecuador (BCE), BCEData.</strong> Base de series con los mismos cuadros del boletín Información Estadística Mensual. De ella sale la mayoría de los datos: producto interno bruto (PIB), precios, comercio exterior, petróleo, finanzas públicas, dinero, crédito, tasas de interés y riesgo país.</li>
+          <li><strong>BCE, Reporte Monetario Semanal.</strong> Archivo de Excel con los datos del Boletín Monetario Semanal: reservas internacionales y su composición, depósitos, y crédito por tipo de entidad.</li>
+          <li><strong>BCE, series de datos diarias.</strong> Riesgo país, precio de los bonos soberanos, crudo West Texas Intermediate (WTI), oro, tasa Secured Overnight Financing Rate (SOFR) y producción petrolera. También la variación interanual del PIB y los sistemas de pago.</li>
+          <li><strong>BCE, Indicador Mensual de Actividad Económica del Ecuador (IMAEc).</strong> Índices de volumen por actividad, desde 2018.</li>
           <li><strong>BCE, calendario de publicaciones.</strong> Fechas previstas de cada estadística.</li>
           <li><strong>Instituto Nacional de Estadística y Censos (INEC).</strong> Tabulados de la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU).</li>
-          <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto y de vehículos nuevos, desde 2024.</li>
+          <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto y de vehículos nuevos, desde 2018.</li>
         </ul>
         <h2>Actualización y validación</h2>
         <p>El proceso está diseñado para correr una vez al día. Antes de reemplazar una serie se comprueba que:</p>
@@ -76,6 +84,10 @@
           <li><strong>Tasas:</strong> el cambio es una resta y se expresa en puntos porcentuales. El riesgo país está en puntos básicos y su variación también se calcula como resta.</li>
           <li><strong>Saldos que pueden ser negativos,</strong> como la balanza comercial: el cambio se expresa en millones de dólares de los Estados Unidos (USD), porque un porcentaje no tendría sentido.</li>
           <li><strong>Base 100:</strong> valor dividido para el del periodo base, por 100. No se aplica a tasas ni a saldos. Al comparar frecuencias distintas, la base es el trimestre o año que contiene el mes elegido y, en series semanales, el primer dato de ese mes.</li>
+          <li><strong>Suma de 12 meses:</strong> suma de los 12 meses, o cuatro trimestres, que terminan en el periodo indicado. Solo se calcula para flujos, como exportaciones o ventas, y nunca para saldos a una fecha, como reservas o crédito total. Si falta un mes, queda vacía.</li>
+          <li><strong>Mapa de calor:</strong> variación porcentual de la suma de 12 meses frente a la suma de los 12 meses previos. Necesita 24 meses completos. En los índices equivale a la variación del promedio de 12 meses. Los montos son nominales.</li>
+          <li><strong>Datos diarios y semanales:</strong> la comparación anual usa la misma fecha del año anterior o la última observación previa, con un margen de 7 días en los diarios y 10 en los semanales.</li>
+          <li><strong>Decimales:</strong> en pantalla, las series con valores de 1.000 o más se muestran sin decimales. Las descargas conservan el valor completo.</li>
           <li><strong>Falta de comparación:</strong> si el periodo de comparación no existe en la fuente, el resultado queda vacío.</li>
         </ul>
         <p>El archivo de Excel incluye todas estas transformaciones escritas como fórmulas sobre los datos de la fuente. El CSV descarga lo que se ve en el gráfico, con la historia completa y el valor original al lado. Usa coma como separador y punto decimal.</p>
@@ -85,11 +97,13 @@
         <ul>
           <li><strong>PIB:</strong> la cifra principal de la portada es la variación frente al trimestre anterior, con ajuste estacional. No es la variación anual, que se muestra aparte.</li>
           <li><strong>Empleo:</strong> las cifras mensuales provienen de una muestra. Un cambio entre dos meses puede no ser estadísticamente significativo. Antes de 2021 la encuesta no fue mensual, por lo que la línea tiene cortes.</li>
-          <li><strong>Riesgo país:</strong> indicador de bonos de mercados emergentes (EMBI, por sus siglas en inglés). El BCE publica valores mensuales; el portal no tiene el dato diario.</li>
+          <li><strong>Riesgo país:</strong> indicador de bonos de mercados emergentes (EMBI, por sus siglas en inglés). El dato diario empieza en 2007 y su último valor de cada mes coincide con la serie mensual de cierre del BCE. Según el BCE, J.P. Morgan actualizó la metodología desde septiembre de 2026 y la serie incorpora el recálculo histórico.</li>
+          <li><strong>Fines de semana:</strong> la fuente repite el último valor en sábados y domingos en las series financieras diarias. El portal omite esos dos días. La producción petrolera sí se publica todos los días.</li>
+          <li><strong>Índice de Confianza del Consumidor (ICC):</strong> los archivos de datos del BCE se detienen en mayo de 2026, aunque el calendario prevé meses posteriores. Por eso aparece como atrasado.</li>
           <li><strong>Reservas semanales:</strong> el Excel oficial trae una fecha con el año mal escrito (6 de febrero de 2025 dentro del bloque de 2026). El portal usa el año del bloque.</li>
           <li><strong>Depósitos y crédito semanales:</strong> cada reporte solo conserva las semanas del mes en curso. Cinco reportes de 2026 están vacíos en el sitio del BCE (6 de marzo, 22 y 29 de mayo, 5 y 12 de junio), por lo que faltan semanas.</li>
           <li><strong>Recaudación del SRI:</strong> es la suma de los valores del archivo de datos abiertos, que incluye multas, intereses y otros conceptos. Puede diferir de la recaudación que comunica el SRI.</li>
-          <li><strong>Vehículos nuevos:</strong> el archivo repite un vehículo cuando su trámite tiene varias fechas. El portal cuenta cada código una sola vez dentro de cada archivo anual, en su primera fecha de proceso. Cerca de 0,5 % de los códigos aparece en los archivos de dos años seguidos, lo que afecta sobre todo a enero (alrededor de 2,6 % en 2026).</li>
+          <li><strong>Vehículos nuevos:</strong> el archivo repite un vehículo cuando su trámite tiene varias fechas. El portal cuenta cada código una sola vez dentro de cada archivo anual, en su primera fecha de proceso. Los archivos cambian de formato entre años. Cerca de 0,5 % de los códigos aparece en los archivos de dos años seguidos, lo que afecta sobre todo a enero (alrededor de 2,6 % en 2026).</li>
           <li><strong>Electricidad:</strong> el portal todavía no tiene series propias. Los datos de la Corporación Eléctrica del Ecuador (CELEC) están en <a href="https://jp1309.github.io/celec">su tablero</a>.</li>
         </ul>
         <h2>Series publicadas</h2>
