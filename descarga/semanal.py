@@ -8,7 +8,7 @@ from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
-from . import almacen
+from . import almacen, boletin
 from .bcedata import MESES, normalizar
 from .inec import NOMBRES
 from .periodos import fin
@@ -17,8 +17,8 @@ from .sri import ESTADO
 
 SITIO = "https://contenido.bce.fin.ec"
 INDICE = f"{SITIO}/reporte-monetario-semanal-indices/"
-VERSION = 2  # subir cuando cambien las series que se acumulan en estado/semanal.json
-COLUMNAS = {8: ("vista", "depositos a la vista"), 9: ("cuasidinero", "total"), 15: ("credito", "credito al sector privado")}
+VERSION = 3  # subir cuando cambien las series que se acumulan en estado/semanal.json
+COLUMNAS = {9: ("cuasidinero", "total"), 15: ("credito", "credito al sector privado")}
 
 
 def enlaces(pagina: str) -> list[tuple[date, str]]:
@@ -89,6 +89,8 @@ def depositos(libro, desde: str) -> dict[str, dict[str, float]]:
 
 # Hojas con meses y semanas en columnas: etiqueta exacta de la fila (se toma la primera que coincide).
 MATRICES = {
+    # Depósitos a la vista en otras sociedades de depósito: la misma definición de la serie mensual que compone M1.
+    "IMS6": {"vista": "f.1 depositos a la vista"},
     "IMS2": {"divisas": "1. posicion neta en divisas", "oro": "2. oro"},
     "IMS13": {"ahorro": "depositos de ahorro", "plazo": "depositos a plazo fijo", "cuasidinero-bancos": "cuasidinero bancos privados",
               "cuasidinero-cooperativas": "cuasidinero cooperativas"},
@@ -141,6 +143,29 @@ def leer(libro, inicio: str) -> dict[str, dict[str, float]]:
     return datos
 
 
+def completar(estado: dict) -> None:
+    """Busca en el boletín en PDF las semanas cuyo Excel llegó vacío. Cada una se intenta una sola vez."""
+    hechos = estado.setdefault("boletines", {})
+    faltan = [d for d in estado["ilegibles"] if d not in hechos]
+    if not faltan:
+        return
+    urls = boletin.enlaces()
+    for d in sorted(faltan):
+        url = urls.get(date.fromisoformat(d))
+        if not url:
+            continue
+        try:
+            nuevos = boletin.comprobar(boletin.leer(url), estado["semanas"])
+        except ErrorDeFuente as e:
+            print(e, flush=True)
+            hechos[d] = []
+            continue
+        for clave, valores in nuevos.items():
+            estado["semanas"][clave] = dict(sorted({**estado["semanas"][clave], **valores}.items()))
+        hechos[d] = sorted({p for v in nuevos.values() for p in v})
+        almacen.escribir("semanal.json", estado, ESTADO)
+
+
 def actualizar(historia: bool = False) -> dict:
     """Lee el último reporte. Las semanas se acumulan en estado/, porque cada Excel solo conserva las
     del mes en curso. Con `historia` recorre los reportes del año."""
@@ -171,6 +196,7 @@ def actualizar(historia: bool = False) -> dict:
             estado["semanas"][clave] = dict(sorted({**estado["semanas"].get(clave, {}), **cierres, **semanas}.items()))
         estado["leidos"] = sorted({*estado["leidos"], fecha.isoformat()})
         almacen.escribir("semanal.json", estado, ESTADO)
+    completar(estado)
     if libro is None:
         raise ErrorDeFuente("RMS: ninguno de los reportes recientes se pudo leer")
     meses = {k: [[p, v] for p, v in d.items() if len(p) == 7] for k, d in datos.items()}

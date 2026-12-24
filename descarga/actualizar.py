@@ -162,7 +162,7 @@ def series_semanales(reg: Registro) -> None:
         base = {**comun, "corto": corto, "cuadro": f"Hoja {hoja}"}
         if id_s:
             reg.guardar("semanal", {**base, "id": id_s, "nombre": f"{nombre}, dato semanal", "frecuencia": "S", "datos": datos["semanas"][clave],
-                                    "nota": "Cifras provisionales en la fecha de corte de cada reporte y al cierre de cada mes. Cada reporte solo conserva las semanas de su mes, por lo que la historia comienza con los reportes de 2026."})
+                                    "nota": "Cifras provisionales por semana y al cierre de cada mes, desde los reportes de 2026. Si un reporte llega vacío, la semana se toma del Boletín Monetario Semanal en PDF, con un decimal, cuando la incluye."})
         if id_m:
             reg.guardar("semanal", {**base, "id": id_m, "nombre": f"{nombre}, cierre de mes", "frecuencia": "M", "datos": datos["meses"][clave],
                                     "nota": "Saldo al final del mes. Los últimos meses son provisionales."})
@@ -309,10 +309,10 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     def recorte(id_):
         if id_ not in por_id:
             return None
-        n = {"M": 121, "T": 61, "A": 26, "S": 270, "D": 1310}[por_id[id_]["frecuencia"]]
+        n = {"M": 121, "T": 61, "A": 26, "S": 270, "D": 1850}[por_id[id_]["frecuencia"]]
         return {**por_id[id_], "datos": completas[id_]["datos"][-n:]}
-    almacen.escribir("portada.json", {"indicadores": [{"titulo": t, "id": i, "serie": recorte(i), "apoyo": {"titulo": at, "serie": recorte(a)} if a else None}
-                                                      for i, t, a, at in PORTADA],
+    almacen.escribir("portada.json", {"grupos": [{"nombre": g, "indicadores": [{"titulo": t, "id": i, "serie": recorte(i), "apoyo": {"titulo": at, **({"modo": a} if a == "suma12" else {"serie": recorte(a)})}}
+                                                                               for i, t, a, at in lista]} for g, lista in PORTADA],
                                       "cinta": [{**recorte(i), "rotulo": r, "datos": recorte(i)["datos"][-300:]} for i, r in CINTA if i in por_id]})
     almacen.escribir("mapa.json", {"grupos": [{"nombre": n, "series": [{**por_id[i], "datos": completas[i]["datos"][-144:]} for i in ids if i in por_id]} for n, ids in MAPA]})
     almacen.escribir("sectores.json", {"sectores": [{"id": i, "nombre": n, "descripcion": d, "paneles": PANELES[i]} for i, n, d in SECTORES]})

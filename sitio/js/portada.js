@@ -1,22 +1,20 @@
 import { html, temporal } from "./grafico.js";
-import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, valorTexto } from "./marco.js";
-import { decimales, nombrePeriodo, numero, resumen, ultimo } from "./series.js";
+import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, valorTexto, vigencia } from "./marco.js";
+import { decimales, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, recortar } from "./tiempo.js";
 
 const graficos = [];
 function indicador({ titulo, serie: s, apoyo }) {
-  if (!s) return html("article", { clase: "indicador" }, html("h2", {}, titulo), html("p", { clase: "vacio" }, "La fuente no entregó este dato todavía."));
-  const r = resumen(s), caja = html("div", { clase: "grafico" }), u = apoyo?.serie && ultimo(apoyo.serie.datos);
-  graficos.push((rango) => temporal(caja, [{ ...s, puntos: recortar(s, rango), color: color(s.sector) }], { mini: true, alto: 136, forma: s.tipo === "saldo" || s.id === "pib-trimestral" ? "barras" : "linea", etiqueta: `${s.nombre}, ${s.unidad}. Use las flechas para recorrer los datos.` }));
+  if (!s) return html("article", { clase: "indicador" }, html("h3", {}, titulo), html("p", { clase: "vacio" }, "La fuente no entregó este dato todavía."));
+  const r = resumen(s), caja = html("div", { clase: "grafico" });
+  const otra = apoyo?.modo === "suma12" ? { ...transformar({ ...s, flujo: true }, "suma12"), id: s.id } : apoyo?.serie, u = otra && ultimo(otra.datosT ?? otra.datos);
+  graficos.push((rango) => temporal(caja, [{ ...s, puntos: recortar(s, rango), color: color(s.sector) }], { mini: true, alto: 104, forma: s.tipo === "saldo" || /^pib-|resultado/.test(s.id) ? "barras" : "linea", etiqueta: `${s.nombre}, ${s.unidad}. Use las flechas para recorrer los datos.` }));
   return html("article", { clase: "indicador", style: `--color:${color(s.sector)}` },
-    html("div", {},
-      html("h2", {}, html("a", { href: fichaUrl(s.id) }, titulo)),
-      html("p", { clase: "unidad" }, inicial(s.unidad)),
-      html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
-      html("ul", { clase: "cambios" }, ...r.comparaciones.map((c) => lineaCambio(s, c))),
-      u ? html("p", { clase: "apoyo" }, html("a", { href: fichaUrl(apoyo.serie.id) }, apoyo.titulo), `, ${nombrePeriodo(u.periodo)}: `, html("strong", {}, valorTexto(apoyo.serie, u.valor))) : ""),
-    caja,
-    html("p", { clase: "pie" }, html("strong", {}, inicial(nombrePeriodo(r.periodo, true))), `. Fuente: ${s.fuente}. Actualizado: ${fecha(s.actualizado)}. `, avisoAtraso(s)));
+    html("h3", {}, html("a", { href: fichaUrl(s.id) }, titulo)), html("p", { clase: "unidad" }, `${inicial(s.unidad)}.`), vigencia([s]),
+    html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
+    html("ul", { clase: "cambios" }, ...r.comparaciones.map((c) => lineaCambio(s, c))),
+    html("p", { clase: "apoyo" }, u ? [html("a", { href: fichaUrl(otra.id) + (apoyo.modo ? `&modo=${apoyo.modo}` : "") }, apoyo.titulo), `, ${nombrePeriodo(u.periodo)}: `, html("strong", {}, numero(u.valor, Math.abs(u.valor) >= 1000 ? 0 : decimales(otra)) + (otra.unidad.startsWith("%") ? " %" : ""))] : ""),
+    caja, html("p", { clase: "pie" }, `Fuente: ${s.fuente}. Actualizado: ${fecha(s.actualizado)}. `, avisoAtraso(s)));
 }
 function enCinta(s) {
   const r = resumen(s), c = r.comparaciones[0], caja = html("div", { clase: "chispa" });
@@ -38,7 +36,7 @@ async function miLista() {
 try {
   const [portada, sectores, estado, catalogo] = await Promise.all(["portada.json", "sectores.json", "estado.json", "catalogo.json"].map(datos));
   $("#cinta").replaceChildren(...portada.cinta.map(enCinta));
-  $("#indicadores").replaceChildren(...portada.indicadores.map(indicador));
+  $("#indicadores").replaceChildren(...portada.grupos.map((g) => html("section", { clase: "grupo" }, html("h2", {}, g.nombre), html("div", { clase: "indicadores" }, ...g.indicadores.map(indicador)))));
   const elegir = (rango) => graficos.forEach((g) => g(rango));
   $("#rango").replaceChildren(html("span", { clase: "rotulo" }, "Periodo de los gráficos"), control({ claves: ["1A", "3A", "5A"], inicial: "3A", fechas: false, alCambiar: elegir }).nodo);
   elegir({ clave: "3A" });

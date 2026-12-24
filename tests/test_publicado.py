@@ -30,11 +30,11 @@ def test_cada_serie_es_valida_y_lleva_su_ficha():
 
 def test_portada_y_paneles_usan_series_existentes():
     ids = set(reglas())
-    assert {x for i, _, a, _ in PORTADA for x in (i, a) if x} <= ids
+    assert {x for _, g in PORTADA for i, _, a, _ in g for x in (i, a) if x != "suma12"} <= ids
     assert {i for ps in PANELES.values() for p in ps for i in p["series"]} <= ids
     assert {i for i, _ in CINTA} | {i for _, g in MAPA for i in g} <= ids
     assert all(s["flujo"] for g in leer("mapa.json")["grupos"] for s in g["series"])  # nunca se suman saldos
-    assert len(leer("portada.json")["indicadores"]) == 10 and len(leer("sectores.json")["sectores"]) == 8
+    assert [len(g["indicadores"]) for g in leer("portada.json")["grupos"]] == [3, 3, 3, 3] and len(leer("sectores.json")["sectores"]) == 8
 
 
 def test_sin_correos_ni_rayas_largas():

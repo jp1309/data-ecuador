@@ -24,6 +24,7 @@ try {
       const ancha = (n) => n.classList.contains("ancha"), j = media && ancha(cola[0]) ? cola.findIndex((n) => !ancha(n)) : 0, [n] = cola.splice(Math.max(0, j), 1);
       orden.push(n); media = ancha(n) ? false : !media;
     }
+    if (media) orden.at(-1).classList.add("ancha"); // el último, sin vecino, ocupa toda la fila
     g[1] = orden;
   }
   $("#paneles").replaceChildren(...grupos.flatMap(([n, nodos], i) => [n ? html("h2", { clase: "corte", id: `s${i}` }, n) : null, html("div", { clase: "paneles" }, ...nodos)].filter(Boolean)));
