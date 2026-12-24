@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from descarga.actualizar import reglas
-from descarga.catalogo import PANELES, PORTADA
+from descarga.catalogo import CINTA, MAPA, PANELES, PORTADA
 from descarga.validar import validar
 
 SITIO = Path(__file__).resolve().parent.parent / "sitio"
@@ -32,6 +32,8 @@ def test_portada_y_paneles_usan_series_existentes():
     ids = set(reglas())
     assert {x for i, _, a, _ in PORTADA for x in (i, a) if x} <= ids
     assert {i for ps in PANELES.values() for p in ps for i in p["series"]} <= ids
+    assert {i for i, _ in CINTA} | {i for _, g in MAPA for i in g} <= ids
+    assert all(s["flujo"] for g in leer("mapa.json")["grupos"] for s in g["series"])  # nunca se suman saldos
     assert len(leer("portada.json")["indicadores"]) == 10 and len(leer("sectores.json")["sectores"]) == 8
 
 
@@ -40,6 +42,14 @@ def test_sin_correos_ni_rayas_largas():
         t = a.read_text(encoding="utf-8")
         assert "\u2014" not in t, a.name
         assert not re.search(r"[\w.]+@[\w-]+\.\w+", t), a.name
+
+
+def test_riesgo_pais_diario_coincide_con_el_cierre_mensual():
+    diario, cierre = dict(leer("series/riesgo-pais-diario.json")["datos"]), {}
+    for p in sorted(diario):
+        cierre[p[:7]] = diario[p]
+    mensual = {p: v for p, v in leer("series/riesgo-pais.json")["datos"] if v is not None and p >= "2020-01"}
+    assert sum(abs(cierre[p] - v) < 0.01 for p, v in mensual.items() if p in cierre) >= 0.95 * len(mensual)
 
 
 @pytest.mark.control
