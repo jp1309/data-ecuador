@@ -1,6 +1,6 @@
 // Arma el CSV y el libro de Excel a partir de las series elegidas en el explorador.
 import { ESTILO as E, columna, libro } from "./excel.js";
-import { FRECUENCIAS, admite, anterior, posiciones, transformar } from "./series.js";
+import { FRECUENCIAS, admite, anterior, cruza, posiciones, transformar } from "./series.js";
 
 const MODOS = { nivel: "Nivel", var_previa: "Variación frente al periodo anterior", var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", base100: "Índice base 100" };
 
@@ -22,21 +22,21 @@ export function excel(series, { bases = {}, hoy }) {
     usadas.add(nombre);
     const relativa = s.tipo === "nivel" || s.tipo === "indice";
     const modos = ["var_previa", "var_anual", "suma12", "var_suma12", "base100"].filter((m) => admite[m](s));
-    const base = bases[s.id] ?? s.datos.find(([, v]) => v > 0)?.[0];
+    const base = bases[s.id] ?? s.datos.find(([p, v]) => v > 0 && !(s.empalme && p < s.empalme.desde))?.[0];
     const calculadas = Object.fromEntries(modos.map((m) => [m, transformar(s, m, base)]));
     const F0 = 8, indice = posiciones(s), n = s.frecuencia === "T" ? 4 : 12, fin = F0 + s.datos.length - 1;
     const filas = [
       [{ v: s.nombre, e: E.titulo }],
       ["Unidad", s.unidad], ["Fuente", `${s.fuente}. ${s.fuente_url}`], ["Actualizado", s.actualizado],
       ["Periodo base del índice", base && modos.includes("base100") ? { v: base, e: E.porcentaje } : "No aplica a esta serie"],
-      [],
+      s.empalme ? [{ v: `Cambio de metodología: ${s.empalme.texto}. Las fórmulas no comparan un tramo con el otro.`, e: E.nota }] : [],
       ["Periodo", `Valor (${s.unidad})`, ...modos.map((m) => calculadas[m]?.unidadT && m !== "base100" ? calculadas[m].unidadT : MODOS[m])].map((v) => ({ v, e: E.encabezado })),
     ];
     s.datos.forEach(([p, v], i) => {
       const r = F0 + i;
       filas.push([{ v: p }, { v, e: E.entrada }, ...modos.map((m) => {
         const res = calculadas[m]?.datosT[i][1] ?? null;
-        if (m === "base100") return { f: `IF(ISNUMBER(B${r}),B${r}/INDEX($B$${F0}:$B$${fin},MATCH($B$5,$A$${F0}:$A$${fin},0))*100,"")`, v: res ?? "", e: E.numero };
+        if (m === "base100") return base && cruza(s, p, base) ? null : { f: `IF(ISNUMBER(B${r}),B${r}/INDEX($B$${F0}:$B$${fin},MATCH($B$5,$A$${F0}:$A$${fin},0))*100,"")`, v: res ?? "", e: E.numero };
         if (m === "suma12") return i < n - 1 || res === null && s.datos.slice(i - n + 1, i + 1).every((d) => d[1] !== null) ? null
           : { f: `IF(COUNT(B${r - n + 1}:B${r})=${n},SUM(B${r - n + 1}:B${r}),"")`, v: res ?? "", e: E.numero };
         if (m === "var_suma12") return res === null ? null : { f: `(SUM(B${r - n + 1}:B${r})/SUM(B${r - 2 * n + 1}:B${r - n})-1)*100`, v: res, e: E.numero };

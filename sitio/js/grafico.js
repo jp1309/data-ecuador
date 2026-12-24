@@ -1,5 +1,5 @@
 // Gráficos SVG: líneas, barras con signo y comparación horizontal. Se redibujan al cambiar de ancho.
-import { decimales, fechaFin, fechaInicio, nombrePeriodo, numero, posicion, ultimo } from "./series.js";
+import { cruza, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, posicion, ultimo } from "./series.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const nodo = (n, a = {}, t) => {
@@ -59,19 +59,24 @@ function marcasTiempo(t0, t1, ancho, anual) {
 
 const SALTO = { D: 12 * 864e5, S: 16 * 864e5, M: 45 * 864e5, T: 135 * 864e5, A: 550 * 864e5 };
 /** Parte la serie donde falta un dato: la línea nunca une periodos separados por un vacío. */
+const finDeMes = (x) => new Date(x + 864e5).getUTCDate() === 1;
 function tramos(s) {
   const r = []; let t = [], previa = null;
   for (const [p, v] of s.puntos) {
     const x = posicion(p);
-    if (v === null || (previa !== null && x - previa > SALTO[s.frecuencia])) { if (t.length) r.push(t); t = []; }
-    if (v !== null) { t.push([x, v, p]); previa = x; }
+    const ant = (t.length ? t : r.at(-1))?.at(-1)[2], cambia = v !== null && ant !== undefined && cruza(s, p, ant);
+    const cierres = s.frecuencia === "S" && previa !== null && x - previa <= 31 * 864e5 && finDeMes(x) && finDeMes(previa); // historia con cierres de mes
+    if (v === null || cambia || previa !== null && x - previa > SALTO[s.frecuencia] && !cierres) { if (t.length) r.push(t); t = []; }
+    if (v !== null) { t.cambia ||= cambia; t.push([x, v, p]); previa = x; }
   }
   if (t.length) r.push(t);
   return r;
 }
 
 /** ¿Hay periodos sin dato dentro de lo que se ve? */
-export const conVacios = (s) => tramos(s).length > 1;
+export const conVacios = (s) => tramos(s).slice(1).some((t) => !t.cambia);
+/** Cambio de metodología dentro de lo que se ve: { desde, texto } o null. */
+export const empalmeVisible = (s) => { const con = s.puntos.filter((d) => d[1] !== null); return con.length && cruza(s, con[0][0], con.at(-1)[0]) ? s.empalme : null; };
 
 let globo;
 function mostrarGlobo(filas, titulo, cx, cy) {
@@ -128,6 +133,8 @@ export function temporal(caja, series, op = {}) {
     }
     if (y0 < 0 && y1 > 0 || barras) svg.append(nodo("line", { x1: M.l, x2: W - M.r, y1: Y(0), y2: Y(0), class: "cero" }));
 
+    for (const t of new Set(con.map(empalmeVisible).filter(Boolean).map((e) => fechaInicio(e.desde)))) svg.append(nodo("line", { x1: X(t), x2: X(t), y1: M.t, y2: H - M.b, class: "empalme" }));
+
     if (barras) {
       const s = con[0], n = Math.max(1, Math.round((t1 - t0) / { M: 2.6298e9, T: 7.889e9, A: 3.1557e10, S: 6.048e8 }[s.frecuencia]));
       const hueco = (W - M.l - M.r) / n, ancho = Math.max(1, Math.min(24, hueco - (hueco > 4 ? 2 : hueco > 2 ? 0.75 : 0)));
@@ -145,7 +152,7 @@ export function temporal(caja, series, op = {}) {
       if (op.area) for (const t of partes) if (t.length > 1) svg.append(nodo("path", { d: `M${X(t[0][0]).toFixed(1)},${piso}L${t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")}L${X(t.at(-1)[0]).toFixed(1)},${piso}Z`, fill: s.color, class: "area" }));
       svg.append(nodo("path", { d: partes.map((t) => "M" + t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")).join(""), fill: "none", stroke: s.color, class: op.mini ? "linea mini" : "linea" }));
       // Un vacío no se rellena: se une con puntos para seguir la serie, y la clave aclara que ahí no hay dato.
-      if (partes.length > 1) svg.append(nodo("path", { d: partes.slice(1).map((t, i) => { const [a, b] = [partes[i].at(-1), t[0]]; return `M${X(a[0]).toFixed(1)},${Y(a[1]).toFixed(1)}L${X(b[0]).toFixed(1)},${Y(b[1]).toFixed(1)}`; }).join(""), fill: "none", stroke: s.color, class: "puente" }));
+      if (partes.length > 1) svg.append(nodo("path", { d: partes.slice(1).map((t, i) => { if (t.cambia) return ""; const [a, b] = [partes[i].at(-1), t[0]]; return `M${X(a[0]).toFixed(1)},${Y(a[1]).toFixed(1)}L${X(b[0]).toFixed(1)},${Y(b[1]).toFixed(1)}`; }).join(""), fill: "none", stroke: s.color, class: "puente" }));
       for (const t of partes) if (t.length === 1) svg.append(nodo("circle", { cx: X(t[0][0]), cy: Y(t[0][1]), r: 1.8, fill: s.color }));
       const [x, v] = partes.at(-1).at(-1);
       svg.append(nodo("circle", { cx: X(x), cy: Y(v), r: op.mini ? 3.5 : 4, fill: s.color, class: "punto" }));

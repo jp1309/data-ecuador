@@ -31,6 +31,7 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 - Todos los gráficos de sector tienen la misma estructura y altura: título, unidad, vigencia ("Dato mensual hasta octubre de 2026"), clave con valores, gráfico, fuente y acciones (`figura` en `sitio/js/marco.js`).
 - Un vacío no se rellena ni se disimula: se une con puntos y la clave dice "sin dato en la fuente".
 - La portada tiene doce indicadores en cuatro grupos (`PORTADA` en `descarga/catalogo.py`), cada uno con una serie de apoyo. `portada.json` trae solo los años recientes: con "Todo" o fechas antiguas se carga la serie completa.
+- La meta es que toda serie empiece en 2007 o antes. La historia oficial está en `estado/historia.json` (`descarga/historia.py`). Si cambió la metodología, `empalme` marca el corte y nada se compara ni se suma a través de él.
 - Un solo eje vertical por gráfico. Series de unidades distintas se comparan con índice base 100, variación o paneles separados.
 
 ## Requiere confirmación del autor

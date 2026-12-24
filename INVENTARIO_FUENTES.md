@@ -9,7 +9,7 @@ Estado comprobado el 23 de diciembre de 2026 (hora de Ecuador), desde el entorno
 | Series de datos de la portada, BCE. Datos diarios, PIB interanual y pagos | `contenido.bce.fin.ec/wp-content/uploads/ESTADISTICAS-ECONOMICAS/indicadores/` | JSON | 15 | Funciona | `descarga/indicadores.py` |
 | Indicador Mensual de Actividad Económica del Ecuador (IMAEc), BCE | `contenido.bce.fin.ec/imaec-cuadros-de-resultados/` | Excel | 17 | Funciona | `descarga/imaec.py` |
 | Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC) | `www.ecuadorencifras.gob.ec` | Excel, un enlace nuevo por mes o trimestre | 59 | Funciona | `descarga/inec.py` |
-| Recaudación y vehículos desde 2018, Servicio de Rentas Internas (SRI) | `descargas.sri.gob.ec` | CSV, alrededor de 100 MB por archivo | 9 | Funciona | `descarga/sri.py` |
+| Recaudación desde 2017 y vehículos desde 2018, Servicio de Rentas Internas (SRI) | `descargas.sri.gob.ec` | CSV, alrededor de 100 MB por archivo | 9 | Funciona | `descarga/sri.py` |
 | Calendario de publicaciones, BCE | `contenido.bce.fin.ec` | CSV separado por punto y coma | No aplica | Funciona, hasta el 31 de diciembre de 2026 | `descarga/calendario.py` |
 
 ENEMDU: Encuesta Nacional de Empleo, Desempleo y Subempleo. Las captaciones y el crédito por entidad se toman del Reporte Monetario Semanal porque llega dos meses más allá que BCEData; en los meses comunes los valores coinciden.
@@ -29,7 +29,7 @@ El boletín mensual tiene 81 cuadros. El portal cubre 56: usa 52 desde BCEData y
 | Petróleo | Mensual | Se agregan la producción y el precio del West Texas Intermediate (WTI) por día |
 | Crédito y captaciones por entidad | Hasta septiembre de 2026 | Hasta noviembre de 2026, con dato semanal, y crédito nuevo por segmento |
 | Comercio exterior | Producto y uso | Se agregan los principales países y los productos mineros |
-| Recaudación y vehículos | Desde 2024 | Desde 2018 |
+| Recaudación y vehículos | Desde 2024 | Recaudación desde 2017 y vehículos desde 2018. El archivo de vehículos de 2017 no trae la fecha de proceso |
 
 Incorporaciones de la segunda etapa: tasas por segmento (1.10.2a), encaje legal (1.11.1), financiamiento del sector público (2.3), subsectores públicos (2.2.3 a 2.2.5), caja del Estado (2.4 a 2.4.3), detalle de la deuda (2.5, 3.3.1 y 3.3.2), índices de comercio exterior (3.5.1 a 3.5.3), exportación de crudo y derivados (4.1.2 a 4.1.3), derivados importados (4.1.4), salarios (4.2.2 y 4.2.3), empleo por ciudad (4.2.6) y agregados del PIB (4.3.3 a 4.3.5).
 
@@ -41,6 +41,18 @@ Los 25 cuadros que no se incluyen:
 - Comercio por intensidad tecnológica, regímenes aduaneros e importaciones CIF (3.1.3, 3.1.5, 3.1.7, 3.1.9 y 3.1.10).
 - Cotizaciones de monedas (3.4.2), detalle de precios al productor (4.2.4b) y variantes de confianza del consumidor (4.5.1a y 4.5.2).
 - Previsiones del BCE (4.4.1 y 4.4.2): el portal publica datos observados.
+
+## Historia anterior a la fuente vigente
+
+`descarga/historia.py` leyó una sola vez estos archivos del BCE y los guardó en `estado/historia.json`. Al publicar, se agregan los periodos que la fuente vigente ya no entrega.
+
+| Grupo | Archivo | Desde | Unión |
+|---|---|---|---|
+| Sector público no financiero y gobierno central | `OperSPNF_Historico.xlsx` | 2000; en % del PIB, 1983 | Cambio de metodología en 2012 |
+| Cuenta corriente de la balanza de pagos | `boletin69/1_BdPNormalizada.xls`, quinto manual | 2002 | Cambio de manual en 2016. Los servicios son los que más difieren |
+| Remesas | `Serie_histórica_remesas_de_trabajadores.xlsx` | 1993 | Coincide en 40 trimestres |
+| Inversión extranjera directa | `ID.xlsx` | 2000 | Coincide en 42 trimestres |
+| Tasas referenciales y máxima convencional | `TasasVigentesMMAAAA.htm` | Agosto y octubre de 2007 | Coincide en 24 meses. La página de febrero de 2008 no trae la tasa máxima |
 
 ## Cuadros de BCEData
 

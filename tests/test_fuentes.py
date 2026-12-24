@@ -126,6 +126,7 @@ def test_semanal_matriz_separa_meses_y_semanas():
     meses = "Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic".split()
     h.append([None, "2025", *[None] * 11, 2026]), h.append([None, *meses, "Ene", datetime(2026, 2, 6)])
     h.append(["1. Posición neta en divisas (1.1+1.2)", *range(1, 15)]), h.append(["2. Oro ", *range(11, 24), "n.d."])
+    h.append(["RI (1+2+3)", *range(20, 34)])
     m = semanal.matriz(libro, "IMS2")
     assert m["divisas"]["2025-12"] == 12 and m["divisas"]["2026-01"] == 13 and m["divisas"]["2026-02-06"] == 14
     assert "2026-02-06" not in m["oro"]  # "n.d." no es un dato

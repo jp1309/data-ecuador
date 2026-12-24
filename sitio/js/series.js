@@ -35,6 +35,8 @@ export function desplazar(p, pasos) {
   return null; // en datos diarios y semanales se usa la observación previa disponible
 }
 const PASOS_ANIO = { A: 1, T: 4, M: 12 };
+/** Una serie con cambio de metodología trae `empalme.desde`: los datos de un lado no se comparan con los del otro. */
+export const cruza = (s, a, b) => !!s.empalme && (a < s.empalme.desde) !== (b < s.empalme.desde);
 
 export function nombrePeriodo(p, largo = false) {
   if (p.length === 4) return p;
@@ -78,8 +80,9 @@ const relativa = (s) => s.tipo === "nivel" || s.tipo === "indice";
 /** Posición del dato con que se compara el dato i, o -1. `indice` es Map(periodo → posición). */
 export function anterior(s, indice, i, anual) {
   const p = s.datos[i][0], q = desplazar(p, -(anual ? PASOS_ANIO[s.frecuencia] : 1));
-  if (q !== null) return indice.get(q) ?? -1;
-  if (!anual) return i - 1;
+  if (q !== null) return cruza(s, p, q) ? -1 : indice.get(q) ?? -1;
+  // Antes de los reportes semanales solo hay cierres de mes: no son "la semana anterior".
+  if (!anual) return i > 0 && s.frecuencia === "S" && fechaInicio(p) - fechaInicio(s.datos[i - 1][0]) > 16 * DIA ? -1 : i - 1;
   // Diaria y semanal: última observación hasta la misma fecha del año anterior, con tolerancia de 7 o 10 días.
   const t = Date.UTC(+p.slice(0, 4) - 1, +p.slice(5, 7) - 1, +p.slice(8)), margen = (s.frecuencia === "D" ? 7 : 10) * DIA;
   let a = 0, b = i - 1, r = -1;
@@ -93,7 +96,7 @@ export function sumaMovil(s) {
   const n = PASOS_ANIO[s.frecuencia];
   return s.datos.map(([p], i) => {
     const t = s.datos.slice(Math.max(0, i - n + 1), i + 1);
-    return [p, t.length === n && t[0][0] === desplazar(p, 1 - n) && t.every((d) => d[1] !== null) ? t.reduce((a, d) => a + d[1], 0) : null];
+    return [p, t.length === n && t[0][0] === desplazar(p, 1 - n) && !cruza(s, t[0][0], p) && t.every((d) => d[1] !== null) ? t.reduce((a, d) => a + d[1], 0) : null];
   });
 }
 
@@ -105,14 +108,14 @@ export function transformar(s, modo, base = null) {
   if (modo === "suma12") return { ...s, modo, datosT: sumaMovil(s), unidadT: `${s.unidad}, suma de 12 meses` };
   if (modo === "var_suma12") {
     const suma = sumaMovil(s), n = PASOS_ANIO[s.frecuencia];
-    const datosT = suma.map(([p, v], i) => { const a = suma[indice.get(desplazar(p, -n)) ?? -1]?.[1] ?? null; return [p, v !== null && a > 0 ? (v / a - 1) * 100 : null]; });
+    const datosT = suma.map(([p, v], i) => { const q = desplazar(p, -n), a = cruza(s, p, q) ? null : suma[indice.get(q) ?? -1]?.[1] ?? null; return [p, v !== null && a > 0 ? (v / a - 1) * 100 : null]; });
     return { ...s, modo, datosT, unidadT: "variación en % de la suma de 12 meses frente a los 12 meses previos" };
   }
   if (modo === "base100") {
     const ref = base && mapa.get(base) != null ? base : null;
     if (!ref || !(mapa.get(ref) > 0)) return null;
     const b = mapa.get(ref);
-    return { ...s, modo, base: ref, datosT: s.datos.map(([p, v]) => [p, v === null ? null : (v / b) * 100]), unidadT: `índice, ${nombrePeriodo(ref)} = 100` };
+    return { ...s, modo, base: ref, datosT: s.datos.map(([p, v]) => [p, v === null || cruza(s, p, ref) ? null : (v / b) * 100]), unidadT: `índice, ${nombrePeriodo(ref)} = 100` };
   }
   const datosT = s.datos.map(([p, v], i) => {
     const a = s.datos[anterior(s, indice, i, modo === "var_anual")]?.[1] ?? null;

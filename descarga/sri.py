@@ -19,7 +19,7 @@ from .red import ErrorDeFuente, pedir
 BASE = "https://descargas.sri.gob.ec/download/datosAbiertos/"
 PORTAL = "https://www.sri.gob.ec/datasets"
 ESTADO = Path(__file__).resolve().parent.parent / "estado"
-PRIMER_ANIO = 2018
+PRIMER_ANIO = {"recaudacion": 2017, "vehiculos": 2018}  # el archivo de vehículos de 2017 no trae la fecha de proceso
 GRUPOS = {"IMPUESTO AL VALOR AGREGADO": "iva", "IMPUESTO A LA RENTA GLOBAL": "renta",
           "SALIDA DE DIVISAS": "isd", "IMPUESTO A LOS CONSUMOS ESPECIALES": "ice"}
 
@@ -109,7 +109,7 @@ def actualizar(cual: str, hoy: date | None = None) -> dict[str, list]:
     plantilla, agregar = ARCHIVOS[cual]
     ruta = f"sri_{cual}.json"
     estado = almacen.leer(ruta, ESTADO) or {}
-    for anio in range(PRIMER_ANIO, hoy.year + 1):
+    for anio in range(PRIMER_ANIO[cual], hoy.year + 1):
         nombre, previo = plantilla.format(anio), estado.get(str(anio))
         # Los años cerrados no se vuelven a consultar una vez cargados con su archivo final.
         if previo and anio < hoy.year and previo["modificado"][:4] > str(anio) and (hoy - date(anio, 12, 31)).days > 120:

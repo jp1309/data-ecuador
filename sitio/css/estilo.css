@@ -130,6 +130,8 @@ button, select, input { font: inherit; color: inherit; }
 .grafico .antes { stroke: var(--tinta); stroke-width: 3; }
 .grafico .linea { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .grafico .linea.mini { stroke-width: 2; }
+.grafico .empalme { stroke: var(--tinta-2); stroke-width: 1; stroke-dasharray: 4 3; }
+.leyenda i.raya { width: 0; height: .95em; border-left: 1.5px dashed var(--tinta-2); border-radius: 0; margin-inline: .35rem; }
 .grafico .puente { stroke-width: 1.75; stroke-dasharray: 1.5 4.5; stroke-linecap: round; }
 .leyenda .suave { color: var(--tinta-2); } .leyenda i.puntos { height: 0; border-top: 2px dotted var(--tinta-2); border-radius: 0; }
 .grafico .punto { stroke: var(--papel); stroke-width: 2; }
