@@ -52,6 +52,30 @@ def test_riesgo_pais_diario_coincide_con_el_cierre_mensual():
     assert sum(abs(cierre[p] - v) < 0.01 for p, v in mensual.items() if p in cierre) >= 0.95 * len(mensual)
 
 
+def test_acumulados_vuelven_a_empezar_cada_enero():
+    """La deuda externa viene acumulada en el año. Si la fuente cambia a flujo mensual, el rótulo dejaría de ser cierto."""
+    acumuladas = [s["id"] for s in leer("catalogo.json")["series"] if s["unidad"].endswith("USD, acumulado desde enero")]
+    assert len(acumuladas) == 6
+    for i in acumuladas:
+        d = [x for x in leer(f"series/{i}.json")["datos"] if x[1] is not None]
+        assert all(b[1] >= a[1] - 0.01 for a, b in zip(d, d[1:]) if a[0][:4] == b[0][:4]), i
+
+
+def test_ninguna_serie_esta_en_cero():
+    """Un cuadro que llega lleno de ceros suele ser un cuadro sin datos, no una medición."""
+    for a in DATOS.glob("series/*.json"):
+        v = [x[1] for x in json.loads(a.read_text(encoding="utf-8"))["datos"] if x[1] is not None]
+        assert any(v[-6:]), a.stem
+
+
+def test_identidades_contables():
+    x = lambda i: dict(leer(f"series/{i}.json")["datos"])
+    ing, cos, dif = x("der-ingreso-total"), x("der-costo-total"), x("der-diferencia-total")
+    assert all(abs(ing[p] - cos[p] - dif[p]) < 0.01 for p in dif)
+    i, e, r = x("caja-ingresos"), x("caja-erogaciones"), x("caja-resultado")
+    assert all(abs(i[p] - e[p] - r[p]) < 0.15 for p in r)  # hasta 2004 la fuente redondea a un decimal
+
+
 @pytest.mark.control
 @pytest.mark.parametrize("id_,periodo,valor", [
     ("reservas-mensual", "2026-11", 10565.87), ("crudo-oriente", "2026-10", 90.84), ("produccion-petrolera", "2026-10", 448.7),

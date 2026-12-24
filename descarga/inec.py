@@ -12,7 +12,7 @@ from datetime import date
 
 from openpyxl import load_workbook
 
-from .bcedata import MESES, normalizar
+from .bcedata import MESES, ROMANOS, normalizar
 from .periodos import desplazar
 from .red import ErrorDeFuente, pedir
 
@@ -51,6 +51,46 @@ def interpretar(contenido: bytes) -> dict[str, list]:
     if len(salida) != len(INDICADORES) * len(AMBITOS):
         raise ErrorDeFuente("INEC: no aparecen todos los indicadores esperados")
     return {k: sorted(v) for k, v in salida.items()}
+
+
+TRIMESTRAL = f"{SITIO}/enemdu-trimestral/"
+DOMINIOS = {"total": "nacional", "urbana": "urbano", "rural": "rural", "quito": "quito", "guayaquil": "guayaquil", "cuenca": "cuenca", "machala": "machala", "ambato": "ambato"}
+IND_TRIMESTRE = {"empleo adecuado/pleno (%)": "adecuado", "desempleo (%)": "desempleo", "subempleo (%)": "subempleo"}
+
+
+def interpretar_trimestral(contenido: bytes) -> dict[str, list]:
+    """{"adecuado-quito": [["2026-T3", tasa], ...], ...} a partir de la hoja de tasas por trimestre."""
+    libro = load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    hoja = next((h for h in libro.worksheets if "tasas" in normalizar(h.title)), None)
+    filas = list(hoja.iter_rows(values_only=True)) if hoja else []
+    i = next((n for n, f in enumerate(filas) if f and normalizar(str(f[0] or "")) == "trimestre"), None)
+    if i is None:
+        raise ErrorDeFuente("INEC trimestral: no aparece la hoja de tasas con su encabezado")
+    encabezado = [normalizar(str(x or "")) for x in filas[i + 1]]
+    if not set(DOMINIOS) <= set(encabezado):
+        raise ErrorDeFuente("INEC trimestral: faltan dominios en el encabezado")
+    salida: dict[str, list] = {}
+    for f in filas[i + 2:]:
+        clave = IND_TRIMESTRE.get(normalizar(str(f[1] or "")))
+        if not clave:
+            continue
+        m = re.fullmatch(r"(iv|i{1,3}) ?- ?(\d{4})", normalizar(str(f[0] or "")))
+        if not m:
+            raise ErrorDeFuente(f"INEC trimestral: periodo con formato nuevo ({f[0]!r})")
+        for texto, dominio in DOMINIOS.items():
+            v = f[encabezado.index(texto)]
+            salida.setdefault(f"{clave}-{dominio}", []).append([f"{m[2]}-T{ROMANOS[m[1]]}", float(v) if isinstance(v, (int, float)) else None])
+    if len(salida) != len(DOMINIOS) * len(IND_TRIMESTRE):
+        raise ErrorDeFuente("INEC trimestral: no aparecen todos los indicadores esperados")
+    return {k: sorted(v) for k, v in salida.items()}
+
+
+def empleo_trimestral() -> dict[str, list]:
+    enlaces = re.findall(r'href="([^"]+/(\d{4})_(I{1,3}|IV)_trimestre_Tabulados[^"/]*\.xlsx)"', pedir(TRIMESTRAL).text, re.I)
+    if not enlaces:
+        raise ErrorDeFuente("INEC trimestral: la página no enlaza el Excel de tabulados")
+    url = max(enlaces, key=lambda x: (x[1], ROMANOS[x[2].lower()]))[0]
+    return interpretar_trimestral(pedir(html.unescape(url), limite=120).content)
 
 
 def empleo(hoy: date | None = None) -> tuple[dict[str, list], str]:

@@ -5,7 +5,7 @@ from datetime import date, datetime
 import pytest
 from openpyxl import Workbook
 
-from descarga import bcedata, calendario, imaec, indicadores, semanal, sri
+from descarga import bcedata, calendario, imaec, indicadores, inec, semanal, sri
 from descarga.actualizar import atraso, decimales, es_flujo
 from descarga.red import ErrorDeFuente
 
@@ -16,7 +16,8 @@ def fila(numero, etiqueta, valores):
 
 # BCEData
 @pytest.mark.parametrize("columna,frecuencia,esperado", [
-    ("Nov 2026", "M", "2026-11"), ("Sep 2026", "M", "2026-09"), ("2026-II", "T", "2026-T2"), ("2026-IV", "T", "2026-T4"), (2025, "A", "2025")])
+    ("Nov 2026", "M", "2026-11"), ("Sep 2026", "M", "2026-09"), ("2026-II", "T", "2026-T2"), ("2026-IV", "T", "2026-T4"), (2025, "A", "2025"),
+    ("Nov 2026 (19 al 25)", "S", "2026-11-25"), ("Mar 2022 (31 mar al 06 abr)", "S", "2022-04-06"), ("Dic 2022 (29 dic al 04 ene 2023)", "S", "2023-01-04")])
 def test_bcedata_periodo(columna, frecuencia, esperado):
     assert bcedata.periodo(columna, frecuencia) == esperado
 
@@ -68,6 +69,27 @@ def test_calendario_no_expone_personas():
                                             ("última información disponible", None), ("semana anterior", "2026-12-18")])
 def test_calendario_referencia(texto, esperado):
     assert calendario.periodo_referencia(texto, "18/12/2026") == esperado
+
+
+# INEC trimestral
+def test_inec_trimestral():
+    import io
+    libro = Workbook()
+    h = libro.active
+    h.title = "2. Tasas"
+    h.append(["Trimestre", "Indicadores", "Nacional", "Área"]), h.append([None, None, *[d.capitalize() for d in inec.DOMINIOS]])
+    for t in (" IV - 2025", " I - 2026"):
+        for k in ("Empleo Adecuado/Pleno (%)", "Desempleo (%)", "Subempleo (%)", "Empleo Bruto (%)"):
+            h.append([t, k, *range(1, 9)])
+    b = io.BytesIO()
+    libro.save(b)
+    r = inec.interpretar_trimestral(b.getvalue())
+    assert r["adecuado-quito"] == [["2025-T4", 4.0], ["2026-T1", 4.0]] and len(r) == 24
+    h["A3"] = "2025 IV"
+    b = io.BytesIO()
+    libro.save(b)
+    with pytest.raises(ErrorDeFuente):
+        inec.interpretar_trimestral(b.getvalue())
 
 
 # SRI
@@ -151,6 +173,7 @@ def test_decimales_y_flujos():
     s = lambda id_, v, u="millones de USD", **k: {"id": id_, "unidad": u, "frecuencia": "M", "tipo": "nivel", "datos": [["2026-10", v], ["2026-11", None]], **k}
     assert decimales(s("reservas", 10565.87)) == 0 and decimales(s("exp-cacao", 378.3)) == 1 and decimales(s("crudo-oriente", 90.84, "USD por barril")) == 2
     assert decimales(s("riesgo-pais-diario", 545.75, "puntos básicos")) == 0
+    assert not es_flujo(s("dep-desembolsos", 1, "millones de USD, acumulado desde enero"))  # sumar acumulados contaría dos veces
     assert es_flujo(s("exp-cacao", 1)) and not es_flujo(s("reservas-oro", 1)) and not es_flujo(s("credito-bancos", 1))
 
 

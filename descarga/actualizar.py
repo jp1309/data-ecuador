@@ -10,7 +10,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 
 from . import almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
-from .catalogo import (AMBITOS, BCE, CINTA, CUADROS, EMPLEO, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
+from .catalogo import (AMBITOS, BCE, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
                        SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
 
@@ -29,7 +29,7 @@ FUENTES = {
 
 def decimales(serie: dict) -> int:
     """Decimales que se muestran en pantalla. Las descargas llevan siempre el valor completo."""
-    if serie["unidad"] in ("vehículos", PB, "USD por onza troy"):
+    if serie["unidad"] in ("vehículos", PB, "USD por onza troy", "USD por mes"):
         return 0
     if serie["unidad"] in ("USD por barril", PCT) or serie["id"] == "inflacion-mensual":
         return 2
@@ -37,11 +37,13 @@ def decimales(serie: dict) -> int:
     return 0 if recientes and max(recientes) >= 1000 else 1
 
 
-EXISTENCIAS = ("m1", "m2", "especies-", "depositos-", "cuasidinero", "reservas", "deuda-", "pii-", "cemento-inventarios", "credito-", "cartera-")
+EXISTENCIAS = ("m1", "m2", "especies-", "depositos-", "cuasidinero", "reservas", "deuda-", "pii-", "cemento-inventarios", "credito-", "cartera-", "encaje-")
 
 
 def es_flujo(s: dict) -> bool:
     """Un flujo del periodo se puede sumar en 12 meses. Un saldo a una fecha (reservas, deuda, crédito) no."""
+    if s["id"].startswith("vol-"):
+        return True
     if s["id"].startswith("imaec-"):
         return s["tipo"] == "indice" and not s["id"].endswith("ajustado")
     return s["frecuencia"] in "MT" and s["unidad"] in (MUSD, "vehículos", "miles de barriles", "miles de toneladas métricas") and not s["id"].startswith(EXISTENCIAS)
@@ -93,6 +95,10 @@ def series_bcedata(reg: Registro) -> None:
 
 
 def series_inec(reg: Registro) -> None:
+    try:
+        series_inec_trimestral(reg)
+    except ErrorDeFuente as e:
+        reg.fallo("inec", str(e))
     datos, pagina = inec.empleo(reg.hoy)
     for clave, nombre in EMPLEO.items():
         for ambito, texto in AMBITOS.items():
@@ -102,6 +108,16 @@ def series_inec(reg: Registro) -> None:
                                  "tipo": "tasa", "dif": PP, "sector": "empleo", "frecuencia": "M", "nota": NOTA_EMPLEO,
                                  "fuente": "Instituto Nacional de Estadística y Censos (INEC)", "fuente_url": pagina,
                                  "cuadro": "Tabulados de mercado laboral, hoja de tasas", "datos": datos[f"{clave}-{ambito}"]}, rango=(0, 100))
+
+
+def series_inec_trimestral(reg: Registro) -> None:
+    datos = inec.empleo_trimestral()
+    for clave, nombre in EMPLEO_T.items():
+        for d, texto in DOMINIOS.items():
+            reg.guardar("inec", {"id": f"{clave}-{d}-t", "nombre": f"{nombre}, {texto}, dato trimestral", "corto": texto.replace("área ", "").capitalize(), "unidad": "% de la población económicamente activa",
+                                 "tipo": "tasa", "dif": PP, "sector": "empleo", "frecuencia": "T", "nota": "Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU), acumulado trimestral. Son estimaciones de una muestra.",
+                                 "fuente": "Instituto Nacional de Estadística y Censos (INEC)", "fuente_url": inec.TRIMESTRAL, "cuadro": "Tabulados trimestrales de mercado laboral, hoja de tasas",
+                                 "datos": datos[f"{clave}-{d}"]}, rango=(0, 100))
 
 
 def series_semanales(reg: Registro) -> None:
@@ -185,6 +201,7 @@ def atraso(ultimo: str, frecuencia: str, hoy: date, eventos: list[dict], publica
 def reglas() -> dict[str, tuple[str | None, int]]:
     r = {x["id"]: (c.get("publicacion"), x.get("rezago", c["rezago"])) for c in CUADROS for x in c["series"]}
     r |= {f"{k}-{a}": (None, 40) for k in EMPLEO for a in AMBITOS}
+    r |= {f"{k}-{d}-t": (None, 75) for k in EMPLEO_T for d in DOMINIOS}
     r |= {v[0]: (None, 45) for v in SRI["recaudacion"].values()} | {v[0]: (None, 30) for v in SRI["vehiculos"].values()}
     r |= {v[0]: ("Reporte de Datos Monetario Semanal", 20) if v[0].startswith("reservas") else (None, 20) for v in SEMANAL.values() if v[0]}
     r |= {v[1]: (None, 45) for v in SEMANAL.values() if v[1]}

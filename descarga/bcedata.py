@@ -14,15 +14,17 @@ from __future__ import annotations
 import base64
 import re
 import unicodedata
+from datetime import date
 
 from .red import ErrorDeFuente, pedir
 
 BASE = "https://contenido.bce.fin.ec/wp-json/bcedata/v1"
 PORTAL = "https://contenido.bce.fin.ec/bcedata/"
-FRECUENCIAS = {"Mensual": "M", "Trimestral": "T", "Anual": "A"}
+FRECUENCIAS = {"Mensual": "M", "Trimestral": "T", "Anual": "A", "Semanal": "S"}
 MESES = {m: i + 1 for i, m in enumerate("ene feb mar abr may jun jul ago sep oct nov dic".split())} | {"set": 9}
 ROMANOS = {"i": 1, "ii": 2, "iii": 3, "iv": 4}
-PATRONES = {"A": r"^(\d{4})$", "T": r"^(\d{4})-(iv|i{1,3})$", "M": r"^([a-z]{3}) (\d{4})$"}
+PATRONES = {"A": r"^(\d{4})$", "T": r"^(\d{4})-(iv|i{1,3})$", "M": r"^([a-z]{3}) (\d{4})$",
+            "S": r"^([a-z]{3}) (\d{4}) \(\d{1,2}(?: [a-z]{3})? al (\d{1,2})(?: ([a-z]{3}))?(?: (\d{4}))?\)$"}
 
 
 def normalizar(texto: str) -> str:
@@ -40,7 +42,8 @@ def id_serie(token: str) -> int:
 def periodo(columna: str | int, frecuencia: str) -> str:
     """Convierte el encabezado de columna al periodo del portal.
 
-    Formatos observados: "Nov 2026" (mensual), "2026-II" (trimestral) y 2025 (anual, número).
+    Formatos observados: "Nov 2026" (mensual), "2026-II" (trimestral), 2025 (anual, número)
+    y "Nov 2026 (19 al 25)" o "Dic 2022 (29 dic al 04 ene 2023)" (semanal: se toma el último día).
     """
     t = normalizar(str(columna))
     m = re.match(PATRONES[frecuencia], t)
@@ -50,6 +53,8 @@ def periodo(columna: str | int, frecuencia: str) -> str:
         if frecuencia == "T":
             return f"{m[1]}-T{ROMANOS[m[2]]}"
         if m[1] in MESES:
+            if frecuencia == "S":
+                return date(int(m[5] or m[2]), MESES[m[4] or m[1]], int(m[3])).isoformat()
             return f"{m[2]}-{MESES[m[1]]:02d}"
     raise ErrorDeFuente(f"BCEData: columna con formato nuevo ({columna!r}, frecuencia {frecuencia})")
 
