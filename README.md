@@ -1,6 +1,6 @@
 # Data Ecuador
 
-Portal con las estadísticas económicas más recientes de Ecuador: portada con datos diarios y diez indicadores, ocho sectores, ficha por serie, mapa de calor, explorador, calendario de publicaciones y metodología. Proyecto personal e independiente.
+Portal con las estadísticas económicas más recientes de Ecuador: portada con datos diarios y doce indicadores, ocho sectores, ficha por serie, mapa de calor, explorador, calendario de publicaciones y metodología. Proyecto personal e independiente.
 
 ## Ver el sitio en su computadora
 

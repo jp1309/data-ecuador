@@ -99,7 +99,7 @@ Entregados por el autor y consultados el 23 de diciembre de 2026. El BCE puede r
 
 ## Problemas conocidos de las fuentes
 
-- **Reportes semanales vacíos.** Los Excel del 6 de marzo, 22 y 29 de mayo, y 5 y 12 de junio de 2026 llegan sin contenido. Faltan esas semanas de depósitos y crédito.
+- **Reportes semanales vacíos.** Los Excel del 6 de marzo, 22 y 29 de mayo, y 5 y 12 de junio de 2026 llegan sin contenido. Los depósitos y la composición de las reservas se completan con el Boletín Monetario Semanal en PDF (`descarga/boletin.py`), solo si sus demás semanas coinciden con el Excel. El crédito por entidad y la cartera vencida de las semanas del 15 y 22 de mayo siguen sin dato.
 - **Año mal escrito.** En la hoja de reservas semanales, el 6 de febrero de 2026 figura como 2025. Se corrige con el año del bloque y se comprueba el orden de las semanas.
 - **Vehículos repetidos.** El archivo del SRI repite un vehículo cuando su trámite tiene varias fechas de proceso. En 2026 hay 568.425 filas y 459.387 códigos distintos. Se cuentan códigos. Cerca de 0,5 % de los códigos aparece también en el archivo del año siguiente.
 - **Encabezados cambiantes.** Los archivos del SRI cambian de codificación, tildes y formato de fecha de un año a otro.

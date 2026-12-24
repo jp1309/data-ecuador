@@ -495,7 +495,7 @@ SRI = {"recaudacion": {"total": ("sri-total", "Recaudación del SRI, total del a
 # clave del reporte: id semanal, id mensual (None si el dato mensual sale de otra fuente), nombre, corto, hoja
 RMS = "Reporte Monetario Semanal"
 SEMANAL = {
-    "vista": ("depositos-vista-semanal", None, "Depósitos a la vista", "A la vista", "IMS1, panorama financiero"),
+    "vista": ("depositos-vista-semanal", None, "Depósitos a la vista", "A la vista", "IMS6, otras sociedades de depósito"),
     "cuasidinero": ("cuasidinero-semanal", None, "Cuasidinero", "Cuasidinero", "IMS1, panorama financiero"),
     "credito": ("credito-semanal", "credito-privado", "Crédito al sector privado", "Crédito privado", "IMS1, panorama financiero"),
     "divisas": ("reservas-divisas-semanal", None, "Reservas internacionales, posición neta en divisas", "Divisas", "IMS2, reservas internacionales"),
@@ -561,18 +561,29 @@ MAPA = [
 CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
          ("produccion-diaria", "Petróleo, miles de barriles"), ("oro-diario", "Oro, USD/onza"), ("sofr-diaria", "Tasa SOFR")]
 
-# Portada: serie principal y, si aporta un dato más, una serie de apoyo.
+# Portada: doce indicadores, uno por cada pregunta básica sobre la economía. Cada uno lleva la medida que mejor
+# se entiende sola y, como apoyo, otra serie o la suma de 12 meses de la misma ("suma12"), que quita la estacionalidad.
 PORTADA = [
-    ("pib-trimestral", "Producto interno bruto (PIB)", "pib-interanual", "Variación interanual"),
-    ("inflacion-anual", "Inflación anual", "inflacion-mensual", "Inflación mensual"),
-    ("adecuado-nacional", "Empleo adecuado", "desempleo-nacional", "Desempleo"),
-    ("riesgo-pais-diario", "Riesgo país", "riesgo-pais-promedio", "Promedio del mes"),
-    ("crudo-oriente", "Crudo Oriente", "wti-diario", "WTI diario"),
-    ("produccion-petrolera", "Producción petrolera", "produccion-diaria", "Dato diario"),
-    ("reservas", "Reservas internacionales", "reservas-mensual", "Cierre de mes"),
-    ("balanza-comercial", "Balanza comercial", "balanza-no-petrolera", "No petrolera"),
-    ("credito-privado", "Crédito privado", "credito-semanal", "Dato semanal"),
-    ("expectativas", "Expectativas empresariales", None, None),
+    ("Actividad y empleo", [
+        ("pib-interanual", "Producto interno bruto (PIB)", "pib-trimestral", "Frente al trimestre anterior"),
+        ("imaec-total-anual", "Actividad económica mensual (IMAEc)", "imaec-no-petrolero-anual", "Sin petróleo"),
+        ("adecuado-nacional", "Empleo adecuado", "desempleo-nacional", "Desempleo"),
+    ]),
+    ("Precios y finanzas públicas", [
+        ("inflacion-anual", "Inflación anual", "inflacion-mensual", "Inflación mensual"),
+        ("sri-total", "Recaudación de impuestos (SRI)", "suma12", "Suma de 12 meses"),
+        ("spnf-resultado-pib", "Resultado fiscal", "deuda-externa-pib", "Deuda externa pública"),
+    ]),
+    ("Sector externo y petróleo", [
+        ("balanza-comercial", "Balanza comercial", "suma12", "Suma de 12 meses"),
+        ("crudo-oriente", "Precio del crudo Oriente", "wti-diario", "WTI diario"),
+        ("produccion-diaria", "Producción petrolera", "produccion-petrolera", "Promedio mensual"),
+    ]),
+    ("Dinero y confianza", [
+        ("reservas", "Reservas internacionales", "reservas-mensual", "Cierre de mes"),
+        ("credito-privado", "Crédito al sector privado", "m2", "Liquidez total (M2)"),
+        ("riesgo-pais-diario", "Riesgo país", "bono-2035", "Precio del bono 2035"),
+    ]),
 ]
 
 
@@ -703,6 +714,7 @@ PANELES = {
         p("Composición de las reservas internacionales, dato semanal", "reservas-divisas-semanal", "reservas-oro-semanal"),
         p("Depósitos a plazo fijo, de ahorro y a la vista, dato semanal", "depositos-plazo-semanal", "depositos-ahorro-semanal", "depositos-vista-semanal"),
         p("Crédito privado de bancos y cooperativas, dato semanal", "credito-bancos-semanal", "credito-cooperativas-semanal"),
+        p("Cartera vencida del sistema financiero, dato semanal", "cartera-vencida-semanal"),
         p("Encaje legal requerido y constituido", "encaje-constituido", "encaje-requerido"),
         p("Reservas internacionales, cierre de mes", "reservas-mensual", seccion="Datos mensuales"),
         p("Oferta monetaria (M1) y liquidez total (M2)", "m2", "m1"),

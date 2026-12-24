@@ -5,7 +5,7 @@ from datetime import date, datetime
 import pytest
 from openpyxl import Workbook
 
-from descarga import bcedata, calendario, imaec, indicadores, inec, semanal, sri
+from descarga import bcedata, boletin, calendario, imaec, indicadores, inec, semanal, sri
 from descarga.actualizar import atraso, decimales, es_flujo
 from descarga.red import ErrorDeFuente
 
@@ -132,6 +132,35 @@ def test_semanal_matriz_separa_meses_y_semanas():
     h["A4"] = "Otra cosa"
     with pytest.raises(ErrorDeFuente):
         semanal.matriz(libro, "IMS2")
+
+
+# Boletín semanal en PDF
+BOLETIN = """Tabla 1. Reservas internacionales
+   31-dic.-2025   15-may.-2026   22-may.-2026   29-may.-2026   Millones de USD
+ Posición neta en divisas   6.057,3   9.409,4   9.203,6   8.602,7   -600,9
+ Oro   3.690,6   3.826,0   3.807,5   3.841,2   33,6
+Tabla 2. Otra
+Tabla 3. Panorama de las OSD
+   8-may.-2026   15-may.-2026   22-may.-2026   Millones de USD
+ Depósitos a la vista   12.902,8   12.257,0   12.582,4   325,4
+ Cuasidinero   68.248,8   68.175,0   68.547,0   372,0
+ Depósitos de ahorro   24.104,6   23.922,7   24.149,4   226,6
+ Depósitos a plazo fijo   41.071,2   41.249,6   41.425,2   175,6
+"""
+
+
+def test_boletin_pdf_solo_completa_si_coincide():
+    n = boletin.interpretar(BOLETIN)
+    assert n["divisas"] == {"2025-12-31": 6057.3, "2026-05-15": 9409.4, "2026-05-22": 9203.6, "2026-05-29": 8602.7}
+    conocido = {k: {"2026-05-08": n[k].get("2026-05-08", 0), "2026-05-15": n[k]["2026-05-15"] + 0.04} for k in n}
+    f = boletin.comprobar(n, conocido)
+    assert f["ahorro"] == {"2026-05-22": 24149.4} and f["oro"] == {"2025-12-31": 3690.6, "2026-05-22": 3807.5, "2026-05-29": 3841.2}
+    with pytest.raises(ErrorDeFuente):
+        boletin.comprobar(n, {**conocido, "plazo": {"2026-05-15": 41000.0}})  # una cifra distinta invalida el boletín
+    with pytest.raises(ErrorDeFuente):
+        boletin.comprobar(n, {**conocido, "plazo": {}})  # sin semana en común no hay cómo verificarlo
+    with pytest.raises(ErrorDeFuente):
+        boletin.interpretar(BOLETIN.replace("24.149,4   226,6", ""))
 
 
 # Indicadores diarios

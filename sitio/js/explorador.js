@@ -1,5 +1,5 @@
 import { html, temporal } from "./grafico.js";
-import { $, PALETA, buscar, color, datos, descargar, fallo, inicial, pieFuente, serie, tabla, valorTexto, vigencia } from "./marco.js";
+import { $, PALETA, buscar, color, datos, descargar, avisoVacios, fallo, inicial, pieFuente, serie, tabla, valorTexto, vigencia } from "./marco.js";
 import { FRECUENCIAS, admite, fechaFin, fechaInicio, nombrePeriodo, transformar, ultimo } from "./series.js";
 import { RANGOS, control, eligeMes, limites, recortar } from "./tiempo.js";
 
@@ -87,7 +87,7 @@ async function dibujar() {
     const caja = html("div", { clase: "grafico" }), puntos = g.map((s) => recortar(s, estado.rango, { t: fin, datos: s.datosT })), conDato = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
     const titulo = g.length === 1 ? g[0].nombre : g.map((s) => s.corto).join(", ");
     const nodo = html("figure", { clase: "panel" }, html("h2", {}, titulo), html("p", { clase: "unidad" }, `${inicial(unidad)}.`), vigencia(g, conDato.length ? [conDato[0], conDato.at(-1)] : []),
-      html("ul", { clase: "leyenda" }, ...g.map((s, i) => { const u = ultimo(puntos[i]); return html("li", {}, html("i", { style: `background:${colorDe(s.id)}` }), `${s.corto} `, html("strong", {}, u ? valorTexto({ ...s, unidad: s.modo === "nivel" ? s.unidad : s.unidadT }, u.valor) : "sin dato")); })),
+      html("ul", { clase: "leyenda" }, ...g.map((s, i) => { const u = ultimo(puntos[i]); return html("li", {}, html("i", { style: `background:${colorDe(s.id)}` }), `${s.corto} `, html("strong", {}, u ? valorTexto({ ...s, unidad: s.modo === "nivel" ? s.unidad : s.unidadT }, u.valor) : "sin dato")); }), ...avisoVacios(g.map((s, i) => ({ ...s, puntos: puntos[i] })))),
       caja, pieFuente(g),
       html("details", { clase: "acciones" }, html("summary", {}, "Ver tabla"), tabla(g, puntos)));
     queueMicrotask(() => temporal(caja, g.map((s, i) => ({ ...s, unidad: s.unidadT, puntos: puntos[i], color: colorDe(s.id) })), { alto: grupos.size > 1 ? 240 : Math.max(260, Math.min(430, innerWidth * 0.5)), etiqueta: `${titulo}. ${unidad}` }));

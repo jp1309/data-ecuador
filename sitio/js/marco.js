@@ -1,5 +1,5 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
-import { comparacion, html, redibujar, temporal } from "./grafico.js";
+import { comparacion, conVacios, html, redibujar, temporal } from "./grafico.js";
 import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
 import { extremos, recortar } from "./ventana.js";
 
@@ -84,6 +84,8 @@ export function vigencia(series, visibles = []) {
   const otras = fin.filter((x) => x[1] !== nuevo), grupos = [...new Set(otras.map((x) => x[1]))].map((p) => `${otras.filter((x) => x[1] === p).map((x) => x[0].corto).slice(0, 3).join(", ")}: ${hasta(p)}`);
   return html("p", { clase: "vigencia" }, `Dato ${CADA[fin.find((x) => x[1] === nuevo)[0].frecuencia]} `, html("strong", {}, hasta(nuevo)), grupos.length ? ` (${grupos.join("; ")})` : "", ".", visibles.length ? ` En pantalla: ${visibles.map((p) => nombrePeriodo(p)).join(" a ")}.` : "");
 }
+/** Entrada de la clave cuando hay periodos sin dato. */
+export const avisoVacios = (series, forma) => (forma !== "barras" && series.some(conVacios) ? [html("li", { clase: "suave" }, html("i", { clase: "puntos" }), "sin dato en la fuente")] : []);
 const muestra = (c, clase = "") => html("i", { style: `background:${c}`, clase });
 
 /** Balanza de pagos: tabla de los trimestres elegidos, con la jerarquía del cuadro oficial. */
@@ -139,7 +141,7 @@ export function figura(panel, sector, catalogo) {
         partes.clave.replaceChildren(...series.map((s, i) => {
           const u = ultimo(puntos[i]);
           return html("li", {}, muestra(colores[i]), `${s.corto} `, html("strong", {}, u ? valorTexto(s, u.valor) : "sin dato"));
-        }));
+        }), ...avisoVacios(series.map((s, i) => ({ ...s, puntos: puntos[i] })), panel.forma));
         temporal(partes.caja, series.map((s, i) => ({ ...s, puntos: puntos[i], color: colores[i] })), { forma: panel.forma, etiqueta: `${panel.titulo}. ${partes.unidad.textContent} ${partes.vigencia.textContent}` });
       }
       verTabla = () => tabla(series, puntos);
