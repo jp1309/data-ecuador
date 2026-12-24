@@ -13,20 +13,20 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from . import almacen
-from .bcedata import normalizar
+from .bcedata import MESES, normalizar
 from .red import ErrorDeFuente, pedir
 
 BASE = "https://descargas.sri.gob.ec/download/datosAbiertos/"
 PORTAL = "https://www.sri.gob.ec/datasets"
 ESTADO = Path(__file__).resolve().parent.parent / "estado"
-PRIMER_ANIO = 2024
+PRIMER_ANIO = 2018
 GRUPOS = {"IMPUESTO AL VALOR AGREGADO": "iva", "IMPUESTO A LA RENTA GLOBAL": "renta",
           "SALIDA DE DIVISAS": "isd", "IMPUESTO A LOS CONSUMOS ESPECIALES": "ice"}
 
 
 def _decimal(texto: str) -> float:
     t = texto.strip()
-    if not re.fullmatch(r"-?\d+(,\d+)?", t):
+    if not re.fullmatch(r"-?(\d+(,\d+)?|,\d+)", t):  # algunos años escriben el cero como ",0000"
         raise ErrorDeFuente(f"SRI: importe con formato nuevo ({texto!r})")
     return float(t.replace(",", "."))
 
@@ -39,11 +39,12 @@ def _texto(lineas):
         yield linea.decode(codificacion)
 
 
-def _filas(lineas, delimitador: str, columnas: list[str]):
+def _filas(lineas, delimitador: str, columnas: list[str | tuple]):
     lector = csv.reader(lineas, delimiter=delimitador)
     encabezado = [normalizar(c) for c in next(lector)]
     # Cada año trae variantes: "FECHA PROCESO (DD/MM/AA)" o "(DD/MM/AAAA)", con y sin tildes.
-    indices = [next((i for i, c in enumerate(encabezado) if c.startswith(normalizar(b))), None) for b in columnas]
+    variantes = [tuple(normalizar(x) for x in ((b,) if isinstance(b, str) else b)) for b in columnas]
+    indices = [next((i for i, c in enumerate(encabezado) if c.startswith(v)), None) for v in variantes]
     if None in indices:
         raise ErrorDeFuente(f"SRI: falta la columna {columnas[indices.index(None)]}")
     for fila in lector:
@@ -51,6 +52,16 @@ def _filas(lineas, delimitador: str, columnas: list[str]):
             if len(fila) != len(encabezado):
                 raise ErrorDeFuente("SRI: fila con número inesperado de columnas")
             yield [fila[i] for i in indices]
+
+
+def _mes(fecha: str) -> str:
+    """Mes de "5/2/2026", "28/12/2018 21:50" o "27-Nov-20". El día va primero en todos los archivos,
+    aunque el encabezado de 2018 y 2019 diga (MM/DD/AA)."""
+    m = re.fullmatch(r"\d{1,2}[/-](\d{1,2}|[a-z]{3})[a-z]*\.?[/-](\d{4}|\d{2})(?: \d{1,2}:\d{2}(?::\d{2})?)?", fecha.strip().lower())
+    mes = (int(m[1]) if m[1].isdigit() else MESES.get(m[1], 0)) if m else 0
+    if not 1 <= mes <= 12:
+        raise ErrorDeFuente(f"SRI: fecha de proceso con formato nuevo ({fecha!r})")
+    return f"{int(m[2]) % 100 + 2000}-{mes:02d}"
 
 
 def agregar_recaudacion(lineas) -> dict:
@@ -73,12 +84,9 @@ def agregar_vehiculos(lineas) -> dict:
     sobrestima el total (24 % en 2026).
     """
     primero: dict[str, tuple[str, str]] = {}
-    columnas = ["CÓDIGO DE VEHÍCULO", "CLASE", "TIPO COMBUSTIBLE", "FECHA PROCESO"]
+    columnas = [("CÓDIGO DE VEHÍCULO", "CÓDIGO VEHÍCULO"), "CLASE", "TIPO COMBUSTIBLE", "FECHA PROCESO"]
     for codigo, clase, combustible, fecha in _filas(lineas, ";", columnas):
-        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", fecha.strip())
-        if not m:
-            raise ErrorDeFuente(f"SRI: fecha de proceso con formato nuevo ({fecha!r})")
-        periodo = f"{m[3]}-{int(m[2]):02d}"
+        periodo = _mes(fecha)
         tipo = "motos" if clase == "MOTOCICLETA" else (
             "electricos" if combustible == "ELECTRICO" else "hibridos" if combustible.startswith("HIBRIDO") else "otros")
         if codigo not in primero or periodo < primero[codigo][0]:

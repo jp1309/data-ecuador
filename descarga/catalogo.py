@@ -8,14 +8,14 @@ tipo: nivel (positivo), indice, saldo (puede ser negativo), tasa (el cambio se m
 from __future__ import annotations
 
 SECTORES = [
-    ("actividad", "Actividad económica", "Producto interno bruto (PIB), expectativas empresariales, cemento y vehículos nuevos."),
-    ("precios", "Precios", "Índice de precios al consumidor (IPC) y sus divisiones."),
+    ("actividad", "Actividad económica", "Producto interno bruto (PIB), actividad mensual, confianza, cemento, vehículos nuevos y pagos."),
+    ("precios", "Precios", "Índice de precios al consumidor (IPC), precios al productor y tipo de cambio real."),
     ("empleo", "Empleo", "Tasas de empleo, subempleo y desempleo, por área y sexo."),
-    ("externo", "Sector externo", "Balanza comercial, exportaciones, importaciones, balanza de pagos y remesas."),
-    ("petroleo", "Petróleo y energía", "Producción, transporte y precios del crudo."),
-    ("fiscal", "Finanzas públicas", "Ingresos, gastos, resultado, recaudación y deuda externa pública, en dólares y como porcentaje del producto interno bruto (PIB)."),
-    ("dinero", "Dinero y crédito", "Reservas internacionales, liquidez, depósitos, crédito y tasas de interés."),
-    ("riesgo", "Riesgo país", "Indicador de bonos de mercados emergentes y tasas internacionales de referencia."),
+    ("externo", "Sector externo", "Comercio exterior por producto y país, balanza de pagos trimestral, remesas e inversión."),
+    ("petroleo", "Petróleo y energía", "Producción diaria y mensual, transporte y precios del crudo."),
+    ("fiscal", "Finanzas públicas", "Ingresos, gastos, resultado, recaudación y deuda pública, en dólares y como porcentaje del producto interno bruto (PIB)."),
+    ("dinero", "Dinero y crédito", "Reservas internacionales, liquidez, depósitos, crédito por entidad y segmento, y tasas de interés."),
+    ("riesgo", "Riesgo país", "Riesgo país diario, precio de los bonos soberanos y tasas internacionales de referencia."),
 ]
 
 BCE = "Banco Central del Ecuador (BCE)"
@@ -27,6 +27,43 @@ PP, PB = "puntos porcentuales", "puntos básicos"
 def s(numero, etiqueta, id, nombre, corto=None, **extra):
     return {"numero": numero, "etiqueta": etiqueta, "id": id, "nombre": nombre, "corto": corto or nombre, **extra}
 
+
+NOTA_BP = "Balanza de pagos trimestral según el sexto manual del Fondo Monetario Internacional (FMI)."
+NOTA_FINANCIERA = " En la cuenta financiera, un saldo positivo indica préstamo neto al resto del mundo."
+# Balanza de pagos en el orden del cuadro oficial: número, etiqueta, id, nombre, corto, tipo, nivel, ruta.
+BALANZA_PAGOS = [
+    (508, "CUENTA CORRIENTE", "cuenta-corriente", "Cuenta corriente de la balanza de pagos", "Cuenta corriente", "saldo", 0, "cuenta corriente"),
+    (512, "BIENES", "bp-bienes", "Balanza de pagos, saldo de bienes", "Bienes", "saldo", 1, "bienes"),
+    (513, "Exportaciones", "bp-bienes-exp", "Balanza de pagos, exportaciones de bienes", "Exportaciones de bienes", "nivel", 2, "servicios\\bienes\\exportaciones"),
+    (514, "Importaciones", "bp-bienes-imp", "Balanza de pagos, importaciones de bienes", "Importaciones de bienes", "nivel", 2, "servicios\\bienes\\importaciones"),
+    (515, "SERVICIOS", "bp-servicios", "Balanza de pagos, saldo de servicios", "Servicios", "saldo", 1, "servicios\\servicios"),
+    (516, "Exportaciones", "bp-servicios-exp", "Balanza de pagos, exportaciones de servicios", "Exportaciones de servicios", "nivel", 2, "servicios\\servicios\\exportaciones"),
+    (518, "Viajes", "bp-viajes-exp", "Balanza de pagos, ingresos por viajes", "Viajes, ingresos", "nivel", 3, "exportaciones\\viajes"),
+    (520, "Importaciones", "bp-servicios-imp", "Balanza de pagos, importaciones de servicios", "Importaciones de servicios", "nivel", 2, "servicios\\servicios\\importaciones"),
+    (521, "Transporte", "bp-transporte-imp", "Balanza de pagos, pagos por transporte", "Transporte, pagos", "nivel", 3, "importaciones\\transporte"),
+    (524, "INGRESO PRIMARIO", "bp-ingreso-primario", "Balanza de pagos, ingreso primario", "Ingreso primario", "saldo", 1, "ingreso primario"),
+    (525, "Crédito", "bp-primario-credito", "Balanza de pagos, ingreso primario, crédito", "Ingreso primario, crédito", "nivel", 2, "ingreso primario\\crédito"),
+    (532, "Débito", "bp-primario-debito", "Balanza de pagos, ingreso primario, débito", "Ingreso primario, débito", "nivel", 2, "ingreso primario\\débito"),
+    (538, "INGRESO SECUNDARIO", "bp-ingreso-secundario", "Balanza de pagos, ingreso secundario", "Ingreso secundario", "saldo", 1, "ingreso secundario"),
+    (542, "Remesas", "remesas", "Remesas de trabajadores recibidas", "Remesas recibidas", "nivel", 2, "ingreso secundario\\crédito"),
+    (547, "Remesas", "remesas-pagadas", "Remesas de trabajadores enviadas al exterior", "Remesas enviadas", "nivel", 2, "ingreso secundario\\débito"),
+    (549, "CUENTA DE CAPITAL", "bp-capital", "Balanza de pagos, cuenta de capital", "Cuenta de capital", "saldo", 0, "cuenta de capital"),
+    (558, "PRÉSTAMO NETO", "bp-prestamo-neto", "Balanza de pagos, préstamo neto o endeudamiento neto", "Préstamo o endeudamiento neto", "saldo", 0, "préstamo neto"),
+    (559, "CUENTA FINANCIERA", "bp-financiera", "Balanza de pagos, cuenta financiera", "Cuenta financiera", "saldo", 0, "cuenta financiera"),
+    (560, "Adquisición neta", "bp-activos", "Balanza de pagos, adquisición neta de activos financieros", "Activos financieros", "saldo", 1, "adquisición neta"),
+    (605, "Pasivos netos incurridos", "bp-pasivos", "Balanza de pagos, pasivos netos incurridos", "Pasivos netos incurridos", "saldo", 1, "pasivos netos incurridos"),
+    (606, "Inversión directa", "inversion-directa", "Inversión extranjera directa, pasivos netos incurridos", "Inversión directa", "saldo", 2, "pasivos netos incurridos"),
+    (607, "Inversión de cartera", "bp-pasivos-cartera", "Balanza de pagos, inversión de cartera, pasivos netos incurridos", "Inversión de cartera", "saldo", 2, "pasivos netos incurridos"),
+    (619, "Otra inversión", "bp-pasivos-otra", "Balanza de pagos, otra inversión, pasivos netos incurridos", "Otra inversión", "saldo", 2, "pasivos netos incurridos"),
+    (651, "ACTIVOS DE RESERVA", "bp-reserva", "Balanza de pagos, activos de reserva", "Activos de reserva", "saldo", 1, "activos de reserva"),
+    (652, "ERRORES Y OMISIONES", "bp-errores", "Balanza de pagos, errores y omisiones netos", "Errores y omisiones", "saldo", 0, "errores y omisiones"),
+]
+DESTINOS = [(3511, "Estados Unidos", "eeuu", "Estados Unidos"), (3544, "República Popular China", "china", "China"), (3519, "Panamá", "panama", "Panamá"),
+            (3533, "Países Bajos", "paises-bajos", "Países Bajos"), (3531, "España", "espana", "España"), (3517, "Chile", "chile", "Chile"),
+            (3524, "Colombia", "colombia", "Colombia"), (3525, "Perú", "peru", "Perú"), (3534, "Italia", "italia", "Italia"), (3529, "Alemania", "alemania", "Alemania")]
+ORIGENES = [(3630, "Estados Unidos", "eeuu", "Estados Unidos"), (3663, "República Popular China", "china", "China"), (3643, "Colombia", "colombia", "Colombia"),
+            (3635, "Brasil", "brasil", "Brasil"), (3644, "Perú", "peru", "Perú"), (3637, "México", "mexico", "México"), (3636, "Chile", "chile", "Chile"),
+            (3634, "Argentina", "argentina", "Argentina"), (3648, "Alemania", "alemania", "Alemania"), (3650, "España", "espana", "España")]
 
 INDUSTRIAS = [
     ("Agricultura", "agricultura", "Agricultura, ganadería y silvicultura", "Agricultura"),
@@ -115,7 +152,11 @@ CUADROS = [
          publicacion="Reporte de Estadística de producción, despacho e inventario de la industria de cemento del Ecuador", rezago=60,
          series=[s(3669, "Producción", "cemento-produccion", "Producción de cemento", "Producción"),
                  s(3671, "Despachos", "cemento-despachos", "Despachos de cemento", "Despachos"),
-                 s(3670, "Inventarios", "cemento-inventarios", "Inventarios de cemento", "Inventarios")]),
+                 s(3670, "Inventarios", "cemento-inventarios", "Inventarios de cemento", "Inventarios"),
+                 *[s(n, "Total", f"cemento-{k}", f"Despachos de cemento a {x}", x.capitalize(), ruta=ru) for n, k, x, ru in (
+                     (3672, "hormigoneras", "hormigoneras", "hormigoneras"), (3675, "comercios", "comercios", "comercios"),
+                     (3678, "constructores", "constructores y contratistas", "constructores"), (3681, "gobierno", "gobierno", "gobierno"),
+                     (3684, "prefabricados", "prefabricados", "prefabricados"))]]),
     dict(grupo=63, frecuencia="Mensual", unidad_bce="Porcentaje", sector="precios", tipo="tasa", dif=PP, unidad=ANUAL, publicacion="Presentación de Inflación", rezago=30, rango=(-60, 120),
          nota="El INEC (Instituto Nacional de Estadística y Censos) elabora el IPC; aquí se lee desde la base del BCE.",
          series=[s(106531, "Índice General", "inflacion-anual", "Inflación anual", "Inflación Ecuador"),
@@ -166,22 +207,61 @@ CUADROS = [
                  s(2948, "Total", "imp-materias-primas", "Importaciones de materias primas", "Materias primas", ruta="materias primas"),
                  s(2952, "Total", "imp-capital", "Importaciones de bienes de capital", "Bienes de capital", ruta="capital")]),
     dict(grupo=2, frecuencia="Trimestral", unidad_bce="Millones de USD", sector="externo", tipo="saldo", dif=MUSD, unidad=MUSD,
-         publicacion="Reporte Trimestral de Balanza de Pagos y Posición de Inversión Internacional", rezago=110,
-         series=[s(508, "CUENTA CORRIENTE", "cuenta-corriente", "Cuenta corriente de la balanza de pagos", "Cuenta corriente"),
-                 s(512, "BIENES", "bp-bienes", "Balanza de pagos, saldo de bienes", "Bienes"),
-                 s(515, "SERVICIOS", "bp-servicios", "Balanza de pagos, saldo de servicios", "Servicios"),
-                 s(524, "INGRESO PRIMARIO", "bp-ingreso-primario", "Balanza de pagos, ingreso primario", "Ingreso primario"),
-                 s(538, "INGRESO SECUNDARIO", "bp-ingreso-secundario", "Balanza de pagos, ingreso secundario", "Ingreso secundario"),
-                 s(542, "Remesas", "remesas", "Remesas de trabajadores recibidas", "Remesas recibidas", tipo="nivel", ruta="crédito"),
-                 s(606, "Inversión directa", "inversion-directa", "Inversión extranjera directa, pasivos netos incurridos", "Inversión directa", ruta="pasivos netos incurridos")]),
+         publicacion="Reporte Trimestral de Balanza de Pagos y Posición de Inversión Internacional", rezago=110, nota=NOTA_BP,
+         series=[s(n, e, i, nom, c, tipo=tp, dif=MUSD if tp == "saldo" else None, ruta=ru, nota=NOTA_BP + (NOTA_FINANCIERA if 558 <= n < 652 else "")) for n, e, i, nom, c, tp, _, ru in BALANZA_PAGOS]),
+    dict(grupo=3, frecuencia="Trimestral", unidad_bce="Millones de USD", sector="externo", tipo="saldo", dif=MUSD, unidad=MUSD,
+         publicacion="Reporte Trimestral de Balanza de Pagos y Posición de Inversión Internacional", rezago=110, nota="Saldos al final del trimestre: activos menos pasivos frente al exterior.",
+         series=[s(653, "Posición de Inversión", "pii-neta", "Posición de inversión internacional neta", "Posición neta"),
+                 s(654, "Inversión directa", "pii-directa", "Posición de inversión internacional, inversión directa", "Inversión directa"),
+                 s(661, "Inversión de cartera", "pii-cartera", "Posición de inversión internacional, inversión de cartera", "Inversión de cartera"),
+                 s(668, "Otra inversión", "pii-otra", "Posición de inversión internacional, otra inversión", "Otra inversión"),
+                 s(718, "Activos de Reserva", "pii-reserva", "Posición de inversión internacional, activos de reserva", "Activos de reserva")]),
+    dict(grupo=58, frecuencia="Mensual", unidad_bce="Miles de USD", escala=0.001, sector="externo", tipo="nivel", unidad=MUSD,
+         publicacion="Boletín Analítico de la Balanza Comercial por Productos", rezago=60, nota="Valores FOB. La fuente publica miles de USD; aquí se dividen para 1.000.",
+         series=[s(4749, "Productos mineros", "exp-mineros", "Exportaciones de productos mineros", "Productos mineros"),
+                 s(2921, "Total Tradicionales", "exp-tradicionales", "Exportaciones tradicionales", "Tradicionales"),
+                 s(2927, "Total no tradicionales", "exp-no-tradicionales", "Exportaciones no tradicionales", "No tradicionales"),
+                 s(4757, "Enlatados de pescado", "exp-enlatados-pescado", "Exportaciones de enlatados de pescado", "Enlatados de pescado")]),
+    dict(grupo=80, frecuencia="Mensual", unidad_bce="Millones de USD", sector="externo", tipo="nivel", unidad=MUSD,
+         publicacion="Boletín Analítico de la Balanza Comercial por Productos", rezago=60, nota="Valores FOB por país de destino.",
+         series=[s(n, e, f"exp-a-{k}", f"Exportaciones a {e2}", e2) for n, e, k, e2 in DESTINOS]),
+    dict(grupo=87, frecuencia="Mensual", unidad_bce="Millones de USD", sector="externo", tipo="nivel", unidad=MUSD,
+         publicacion="Boletín Analítico de la Balanza Comercial por Productos", rezago=60, nota="Valores FOB por país de origen.",
+         series=[s(n, e, f"imp-de-{k}", f"Importaciones desde {e2}", e2) for n, e, k, e2 in ORIGENES]),
+    dict(grupo=6, frecuencia="Mensual", unidad_bce="Indice", sector="precios", tipo="indice", unidad="índice", rezago=30,
+         nota="Índice del tipo de cambio efectivo real calculado por el Banco Central del Ecuador (BCE).",
+         series=[s(749, "EFECTIVO REAL", "tipo-cambio-real", "Tipo de cambio efectivo real", "Tipo de cambio real")]),
+    dict(grupo=66, frecuencia="Mensual", unidad_bce="Porcentaje", sector="precios", tipo="tasa", dif=PP, unidad=ANUAL, rezago=40, rango=(-80, 200),
+         nota="Índice Nacional de Precios al Productor (INPP).",
+         series=[s(3189, "INPP Variación porcentual anual", "inpp-anual", "Precios al productor, variación anual", "Con petróleo"),
+                 s(3193, "INPP SIN PETRÓLEO Variación porcentual anual", "inpp-sin-petroleo-anual", "Precios al productor sin petróleo, variación anual", "Sin petróleo")]),
+    dict(grupo=82, frecuencia="Mensual", unidad_bce="Indice", sector="actividad", tipo="tasa", dif="puntos", unidad="puntos", rezago=60, rango=(0, 100),
+         publicacion="Boletín Analítico del Índice de Confianza del Consumidor (ICC)", nota="Índice de Confianza del Consumidor (ICC).",
+         series=[s(3594, "Confianza del Consumidor", "confianza-consumidor", "Índice de Confianza del Consumidor, nacional", "Confianza", ruta="total nacional"),
+                 s(3592, "Situación Presente", "confianza-presente", "Índice de Confianza del Consumidor, situación presente", "Situación presente", ruta="total nacional"),
+                 s(3593, "Situación Futura", "confianza-futura", "Índice de Confianza del Consumidor, situación futura", "Situación futura", ruta="total nacional")]),
+    dict(grupo=53, frecuencia="Mensual", unidad_bce="Millones de USD", sector="dinero", tipo="nivel", unidad=MUSD, rezago=30,
+         nota="Monto de las operaciones de crédito nuevas de cada mes, por segmento. Comienza en mayo de 2021.",
+         series=[s(2928, "Productivo Corporativo", "ops-corporativo", "Operaciones de crédito, productivo corporativo", "Productivo corporativo"),
+                 s(2929, "Productivo Empresarial", "ops-empresarial", "Operaciones de crédito, productivo empresarial", "Productivo empresarial"),
+                 s(2930, "Productivo PYMES", "ops-pymes", "Operaciones de crédito, pequeñas y medianas empresas (pymes)", "Productivo pymes"),
+                 s(2931, "Consumo", "ops-consumo", "Operaciones de crédito, consumo", "Consumo"),
+                 s(2936, "Microcrédito Minorista", "ops-micro-minorista", "Operaciones de crédito, microcrédito minorista", "Microcrédito minorista"),
+                 s(2935, "Microcrédito acumulación simple", "ops-micro-simple", "Operaciones de crédito, microcrédito de acumulación simple", "Microcrédito, acumulación simple"),
+                 s(2934, "Microcrédito acumulación ampliada", "ops-micro-ampliada", "Operaciones de crédito, microcrédito de acumulación ampliada", "Microcrédito, acumulación ampliada"),
+                 s(2937, "Inmobiliario", "ops-inmobiliario", "Operaciones de crédito, inmobiliario", "Inmobiliario")]),
+    dict(grupo=21, frecuencia="Mensual", unidad_bce="Millones de USD", sector="fiscal", tipo="nivel", unidad=MUSD, rezago=90,
+         nota="Deuda pública interna agregada del sector público total, saldo al final del mes.",
+         series=[s(2782, "Total", "deuda-interna", "Saldo de la deuda pública interna", "Deuda interna", ruta="estado de la deuda")]),
     dict(grupo=55, frecuencia="Mensual", unidad_bce="Miles de Barriles", sector="petroleo", tipo="nivel", unidad="miles de barriles",
          publicacion="Reporte de las Cifras Petroleras del Ecuador", rezago=50,
-         series=[s(4231, "Producción PROM. / día", "produccion-petrolera", "Producción petrolera promedio diaria", "Producción diaria", unidad="miles de barriles por día"),
+         series=[s(4230, "Producción total", "produccion-total", "Producción de petróleo crudo, total del mes", "Producción total", ruta="producción nacional petróleo crudo"),
+                 s(4231, "Producción PROM. / día", "produccion-petrolera", "Producción petrolera promedio diaria", "Producción diaria", unidad="miles de barriles por día"),
                  s(4232, "PETROECUADOR", "produccion-petroecuador", "Producción de crudo de Petroecuador", "Petroecuador"),
                  s(4233, "Privadas", "produccion-privadas", "Producción de crudo de empresas privadas", "Privadas"),
                  s(4236, "SOTE", "transporte-sote", "Crudo transportado por el SOTE (Sistema de Oleoducto Transecuatoriano)", "SOTE", nota="SOTE: Sistema de Oleoducto Transecuatoriano. OCP: Oleoducto de Crudos Pesados."),
                  s(4237, "OCP", "transporte-ocp", "Crudo transportado por el OCP (Oleoducto de Crudos Pesados)", "OCP", nota="SOTE: Sistema de Oleoducto Transecuatoriano. OCP: Oleoducto de Crudos Pesados."),
-                 s(4238, "Producción total", "derivados-produccion", "Producción nacional de derivados de petróleo", "Derivados")]),
+                 s(4238, "Producción total", "derivados-produccion", "Producción nacional de derivados de petróleo", "Derivados", ruta="derivados")]),
     dict(grupo=99, frecuencia="Mensual", unidad_bce="USD por Barril", sector="petroleo", tipo="nivel", unidad="USD por barril",
          publicacion="Reporte de las Cifras Petroleras del Ecuador", rezago=50, rango=(-50, 400),
          series=[s(4000, "CRUDO ORIENTE", "crudo-oriente", "Precio del crudo Oriente", "Oriente"),
@@ -230,18 +310,6 @@ CUADROS = [
          series=[s(805, "Reservas Internacionales", "reservas-mensual", "Reservas internacionales, cierre de mes", "Reservas"),
                  s(806, "1. Posición neta", "reservas-divisas", "Reservas internacionales, posición neta en divisas", "Divisas"),
                  s(810, "2. Oro", "reservas-oro", "Reservas internacionales, oro", "Oro")]),
-    dict(grupo=47, frecuencia="Mensual", unidad_bce="Millones de USD", sector="dinero", tipo="nivel", unidad=MUSD, rezago=100, nota="Saldos al final del mes.",
-         series=[s(2212, "Depósitos de ahorro", "depositos-ahorro", "Depósitos de ahorro del sistema financiero", "Ahorro", ruta="cuasidinero panorama financiero"),
-                 s(2213, "Depósitos a plazo", "depositos-plazo", "Depósitos a plazo fijo del sistema financiero", "Plazo fijo", ruta="cuasidinero panorama financiero"),
-                 s(2217, "Cuasidinero Bancos", "cuasidinero-bancos", "Cuasidinero en bancos privados", "Bancos privados"),
-                 s(2247, "Cuasidinero Cooperativas", "cuasidinero-cooperativas", "Cuasidinero en cooperativas", "Cooperativas")]),
-    dict(grupo=48, frecuencia="Mensual", unidad_bce="Millones de USD", sector="dinero", tipo="nivel", unidad=MUSD, rezago=100,
-         nota="Saldo de crédito al sector privado (particulares), al final del mes.",
-         series=[s(2283, "Crédito Bancos Privados", "credito-bancos", "Crédito privado otorgado por bancos privados", "Bancos privados"),
-                 s(2313, "Crédito Cooperativas", "credito-cooperativas", "Crédito privado otorgado por cooperativas", "Cooperativas"),
-                 s(2289, "Crédito BanEcuador", "credito-banecuador", "Crédito privado otorgado por BanEcuador", "BanEcuador"),
-                 s(2301, "Crédito Mutualistas", "credito-mutualistas", "Crédito privado otorgado por mutualistas", "Mutualistas"),
-                 s(2280, "Vencida", "cartera-vencida", "Cartera vencida del sistema financiero", "Cartera vencida", ruta="crédito panorama financiero")]),
     dict(grupo=49, frecuencia="Mensual", unidad_bce="Porcentaje", sector="dinero", tipo="tasa", dif=PP, unidad="% anual",
          publicacion="Reporte Interactivo Mensual de Tasas de Interés", rezago=20, rango=(0, 100), nota="Tasas referenciales vigentes en el mes.",
          series=[s(2345, "Activa", "tasa-activa", "Tasa de interés activa referencial", "Activa"),
@@ -272,19 +340,82 @@ SRI = {"recaudacion": {"total": ("sri-total", "Recaudación del SRI, total del a
                      "motos": ("motocicletas", "Motocicletas nuevas", "Motocicletas"),
                      "electricos": ("vehiculos-electricos", "Vehículos eléctricos nuevos, sin motocicletas", "Eléctricos"),
                      "hibridos": ("vehiculos-hibridos", "Vehículos híbridos nuevos, sin motocicletas", "Híbridos")}}
-SEMANAL = {"reservas": ("reservas", "Reservas internacionales, dato semanal", "Reservas"),
-           "vista": ("depositos-vista-semanal", "Depósitos a la vista, dato semanal", "A la vista"),
-           "cuasidinero": ("cuasidinero-semanal", "Cuasidinero, dato semanal", "Cuasidinero"),
-           "credito": ("credito-semanal", "Crédito al sector privado, dato semanal", "Crédito")}
+# clave del reporte: id semanal, id mensual (None si el dato mensual sale de otra fuente), nombre, corto, hoja
+RMS = "Reporte Monetario Semanal"
+SEMANAL = {
+    "vista": ("depositos-vista-semanal", None, "Depósitos a la vista", "A la vista", "IMS1, panorama financiero"),
+    "cuasidinero": ("cuasidinero-semanal", None, "Cuasidinero", "Cuasidinero", "IMS1, panorama financiero"),
+    "credito": ("credito-semanal", "credito-privado", "Crédito al sector privado", "Crédito privado", "IMS1, panorama financiero"),
+    "divisas": ("reservas-divisas-semanal", None, "Reservas internacionales, posición neta en divisas", "Divisas", "IMS2, reservas internacionales"),
+    "oro": ("reservas-oro-semanal", None, "Reservas internacionales, oro", "Oro", "IMS2, reservas internacionales"),
+    "ahorro": ("depositos-ahorro-semanal", "depositos-ahorro", "Depósitos de ahorro del sistema financiero", "Ahorro", "IMS13, captaciones del sistema financiero"),
+    "plazo": ("depositos-plazo-semanal", "depositos-plazo", "Depósitos a plazo fijo del sistema financiero", "Plazo fijo", "IMS13, captaciones del sistema financiero"),
+    "cuasidinero-bancos": (None, "cuasidinero-bancos", "Cuasidinero en bancos privados", "Bancos privados", "IMS13, captaciones del sistema financiero"),
+    "cuasidinero-cooperativas": (None, "cuasidinero-cooperativas", "Cuasidinero en cooperativas", "Cooperativas", "IMS13, captaciones del sistema financiero"),
+    "credito-bancos": ("credito-bancos-semanal", "credito-bancos", "Crédito privado otorgado por bancos privados", "Bancos privados", "IMS14, crédito al sector privado"),
+    "credito-cooperativas": ("credito-cooperativas-semanal", "credito-cooperativas", "Crédito privado otorgado por cooperativas", "Cooperativas", "IMS14, crédito al sector privado"),
+    "credito-banecuador": (None, "credito-banecuador", "Crédito privado otorgado por BanEcuador", "BanEcuador", "IMS14, crédito al sector privado"),
+    "credito-mutualistas": (None, "credito-mutualistas", "Crédito privado otorgado por mutualistas", "Mutualistas", "IMS14, crédito al sector privado"),
+    "vencida": ("cartera-vencida-semanal", "cartera-vencida", "Cartera vencida del sistema financiero", "Cartera vencida", "IMS14, crédito al sector privado"),
+}
+
+# Fichas de indicadores del BCE. habiles: se omiten sábados y domingos, en los que la fuente repite el viernes.
+HABILES = "La fuente repite el último valor en sábados y domingos; aquí se omiten esos días. "
+_BONO = dict(archivo="datos_bonos_soberanos.json", frecuencia="D", medida="Porcentaje del valor nominal", unidad="% del valor nominal", tipo="tasa", dif=PP,
+             sector="riesgo", habiles=True, rezago=8, rango=(0, 250), nota=HABILES + "Precio de los bonos soberanos de Ecuador en el mercado internacional.")
+_PAGOS = dict(archivo="datos_pagos.json", frecuencia="M", medida="Millones de USD", unidad=MUSD, tipo="nivel", sector="actividad", rezago=70)
+INDICADORES = [
+    dict(id="riesgo-pais-diario", nombre="Riesgo país, dato diario", corto="Riesgo país", archivo="datos_formulario.json", indicador="Riesgo País", frecuencia="D",
+         medida="Puntos Básicos", unidad=PB, tipo="tasa", dif=PB, sector="riesgo", habiles=True, rezago=8, rango=(0, 10000),
+         nota=HABILES + "Indicador de bonos de mercados emergentes (EMBI, por sus siglas en inglés). Desde septiembre de 2026, J.P. Morgan actualizó su metodología y el BCE incorporó el recálculo histórico."),
+    *[dict(_BONO, id=f"bono-{a}", nombre=f"Precio del bono soberano de Ecuador {a}", corto=f"Bono {a}", indicador=a) for a in ("2030", "2034", "2035", "2039", "2040")],
+    dict(id="wti-diario", nombre="Precio del crudo WTI (West Texas Intermediate), dato diario", corto="WTI", archivo="datos_diarios.json", indicador="Precio Petróleo (WTI)", frecuencia="D",
+         medida="USD por barril", unidad="USD por barril", tipo="nivel", sector="petroleo", habiles=True, rezago=8, rango=(-60, 400), nota=HABILES + "WTI: West Texas Intermediate."),
+    dict(id="produccion-diaria", nombre="Producción petrolera nacional, dato diario", corto="Producción", archivo="datos_hid.json", indicador="Producción Petrolera Nacional", frecuencia="D",
+         medida="Barriles", unidad="miles de barriles por día", escala=0.001, tipo="nivel", sector="petroleo", rezago=8, rango=(0, 1000), nota="La fuente publica barriles; aquí se dividen para 1.000."),
+    dict(id="sofr-diaria", nombre="Tasa SOFR (Secured Overnight Financing Rate), dato diario", corto="SOFR", archivo="datos_diarios.json", indicador="Tasa SOFR", frecuencia="D",
+         medida="Porcentaje", unidad=PCT, tipo="tasa", dif=PP, sector="riesgo", habiles=True, rezago=8, rango=(-5, 30), nota=HABILES + "SOFR: Secured Overnight Financing Rate."),
+    dict(id="oro-diario", nombre="Precio internacional del oro, dato diario", corto="Oro", archivo="datos_formulario.json", indicador="Precio del Oro Spot", frecuencia="D",
+         medida="USD / Onza Troy", unidad="USD por onza troy", tipo="nivel", sector="externo", habiles=True, rezago=8, rango=(100, 20000), nota=HABILES.strip()),
+    dict(id="pib-interanual", nombre="Producto interno bruto (PIB), variación interanual", corto="PIB interanual", archivo="datos_cna.json", indicador="Crecimiento Interanual PIB", frecuencia="T",
+         medida="Porcentaje-Trimestral", unidad="% frente al mismo trimestre del año anterior", tipo="tasa", dif=PP, sector="actividad", publicacion="Reporte de las Cuentas Nacionales Trimestrales", rezago=100, rango=(-60, 60),
+         nota="Variación del PIB real frente al mismo trimestre del año anterior. La fuente la publica con un decimal."),
+    dict(_PAGOS, id="pagos-spi", nombre="Sistema de Pagos Interbancarios (SPI), monto del mes", corto="Pagos interbancarios", indicador="Sistema de Pagos Interbancarios"),
+    dict(_PAGOS, id="pagos-sci", nombre="Sistema de Cobros Interbancarios (SCI), monto del mes", corto="Cobros interbancarios", indicador="Sistema de Cobros Interbancarios"),
+    dict(_PAGOS, id="pagos-cheques", nombre="Cámara de Compensación de Cheques, monto del mes", corto="Cheques", indicador="Cámara de Compensación de Cheques"),
+    dict(_PAGOS, id="pagos-basicos", nombre="Recaudación de servicios básicos, monto del mes", corto="Servicios básicos", indicador="Monto Recaudado Servicios Básicos"),
+]
+
+_AE = {"total": ("total", "IMAEc total"), "no-petrolero": ("no petrolero", "No petrolero"), "agricultura": ("agricultura, ganadería, silvicultura y pesca", "Agricultura y pesca"),
+       "petroleo-minas": ("petróleo y minas", "Petróleo y minas"), "manufactura": ("manufactura", "Manufactura"), "construccion": ("construcción", "Construcción"),
+       "comercio": ("comercio", "Comercio"), "servicios": ("servicios", "Servicios")}
+IMAEC = [*[(k, f"imaec-{k}", f"IMAEc, {n}, serie original", c, "indice") for k, (n, c) in _AE.items()],
+         ("total-ajustado", "imaec-total-ajustado", "IMAEc, total, serie ajustada de estacionalidad", "IMAEc ajustado", "indice"),
+         *[(f"{k}-variacion", f"imaec-{k}-anual", f"IMAEc, {n}, variación anual", c, "tasa") for k, (n, c) in _AE.items()]]
+NOTA_IMAEC = "Indicador Mensual de Actividad Económica del Ecuador (IMAEc), del Banco Central del Ecuador (BCE): índices de volumen encadenados, 2018 = 100."
+
+# Mapa de calor: suma de 12 meses y su variación frente a los 12 meses previos. Solo flujos mensuales e índices de volumen.
+MAPA = [
+    ("Actividad", ["imaec-total", "imaec-no-petrolero", "imaec-agricultura", "imaec-manufactura", "imaec-construccion", "imaec-comercio", "imaec-servicios"]),
+    ("Consumo y pagos", ["vehiculos", "motocicletas", "cemento-despachos", "pagos-spi", "pagos-sci", "pagos-cheques"]),
+    ("Exportaciones", ["exportaciones-petroleras", "exportaciones-no-petroleras", "exp-camaron", "exp-banano", "exp-cacao", "exp-mineros", "exp-flores"]),
+    ("Importaciones", ["imp-consumo", "imp-materias-primas", "imp-capital", "imp-combustibles"]),
+    ("Petróleo", ["produccion-total", "derivados-produccion"]),
+    ("Recaudación", ["sri-total", "sri-iva", "sri-renta", "sri-ice"]),
+    ("Crédito nuevo", ["ops-corporativo", "ops-empresarial", "ops-pymes", "ops-consumo", "ops-micro-simple", "ops-inmobiliario"]),
+]
+# Cinta de datos diarios en la portada.
+CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
+         ("produccion-diaria", "Petróleo, miles de barriles"), ("oro-diario", "Oro, USD/onza"), ("sofr-diaria", "Tasa SOFR")]
 
 # Portada: serie principal y, si aporta un dato más, una serie de apoyo.
 PORTADA = [
-    ("pib-trimestral", "Producto interno bruto (PIB)", "pib-crecimiento", "Variación anual"),
+    ("pib-trimestral", "Producto interno bruto (PIB)", "pib-interanual", "Variación interanual"),
     ("inflacion-anual", "Inflación anual", "inflacion-mensual", "Inflación mensual"),
     ("adecuado-nacional", "Empleo adecuado", "desempleo-nacional", "Desempleo"),
-    ("riesgo-pais", "Riesgo país", "riesgo-pais-promedio", "Promedio del mes"),
-    ("crudo-oriente", "Crudo Oriente", "crudo-brent", "Brent"),
-    ("produccion-petrolera", "Producción petrolera", None, None),
+    ("riesgo-pais-diario", "Riesgo país", "riesgo-pais-promedio", "Promedio del mes"),
+    ("crudo-oriente", "Crudo Oriente", "wti-diario", "WTI diario"),
+    ("produccion-petrolera", "Producción petrolera", "produccion-diaria", "Dato diario"),
     ("reservas", "Reservas internacionales", "reservas-mensual", "Cierre de mes"),
     ("balanza-comercial", "Balanza comercial", "balanza-no-petrolera", "No petrolera"),
     ("credito-privado", "Crédito privado", "credito-semanal", "Dato semanal"),
@@ -292,30 +423,41 @@ PORTADA = [
 ]
 
 
-def p(titulo, *series, forma="linea", desde=None):
-    """forma: linea, barras (una serie con signo) o comparacion (último periodo de varias series)."""
-    return {"titulo": titulo, "series": list(series), "forma": forma, "desde": desde}
+def p(titulo, *series, forma="linea", desde=None, seccion=None, niveles=None):
+    """forma: linea, barras (una serie con signo), comparacion (último periodo de varias series) o tabla
+    (últimos ocho periodos). seccion abre un subtítulo antes del panel."""
+    return {k: v for k, v in {"titulo": titulo, "series": list(series), "forma": forma, "desde": desde, "seccion": seccion, "niveles": niveles}.items() if v is not None}
 
 
 PANELES = {
     "actividad": [
+        p("Producto interno bruto (PIB), variación interanual", "pib-interanual", forma="barras", seccion="Producto interno bruto"),
         p("PIB, variación frente al trimestre anterior", "pib-trimestral", forma="barras"),
-        p("PIB real, variación anual", "pib-crecimiento", forma="barras"),
         p("Industrias, variación frente al trimestre anterior", *[f"trimestral-{i[1]}" for i in INDUSTRIAS], forma="comparacion"),
         p("Contribución de cada componente a la variación anual del PIB", *[f"contribucion-{k}" for k in "consumo gobierno inversion existencias exportaciones importaciones".split()], forma="comparacion"),
-        p("Índice de Expectativas de la Economía, por sector", "expectativas", "expectativas-comercio", "expectativas-construccion", "expectativas-manufactura", "expectativas-servicios", forma="comparacion"),
-        p("Índice de Expectativas de la Economía, global", "expectativas"),
+        p("PIB real, variación anual", "pib-crecimiento", forma="barras"),
+        p("Indicador Mensual de Actividad Económica del Ecuador (IMAEc), variación anual", "imaec-total-anual", "imaec-no-petrolero-anual", seccion="Actividad mensual"),
+        p("IMAEc por actividad, variación anual", *[f"imaec-{k}-anual" for k in _AE], forma="comparacion"),
+        p("IMAEc, índice original y ajustado", "imaec-total-ajustado", "imaec-total"),
         p("Producción y despachos de cemento", "cemento-produccion", "cemento-despachos"),
+        p("Despachos de cemento por segmento de mercado", *[f"cemento-{k}" for k in "hormigoneras comercios constructores gobierno prefabricados".split()], forma="comparacion"),
         p("Vehículos nuevos, sin motocicletas", "vehiculos"),
         p("Vehículos nuevos eléctricos e híbridos, sin motocicletas", "vehiculos-electricos", "vehiculos-hibridos"),
         p("Motocicletas nuevas", "motocicletas"),
+        p("Sistema de Pagos Interbancarios (SPI), monto mensual", "pagos-spi"),
+        p("Índice de Expectativas de la Economía, global", "expectativas", seccion="Confianza y expectativas"),
+        p("Índice de Expectativas de la Economía, por sector", "expectativas", "expectativas-comercio", "expectativas-construccion", "expectativas-manufactura", "expectativas-servicios", forma="comparacion"),
+        p("Índice de Confianza del Consumidor", "confianza-consumidor", "confianza-presente", "confianza-futura"),
     ],
     "precios": [
-        p("Inflación anual", "inflacion-anual"),
+        p("Inflación anual", "inflacion-anual", seccion="Precios al consumidor"),
         p("Inflación mensual", "inflacion-mensual", forma="barras"),
         p("Inflación anual por división de consumo", *[f"inflacion-{d[2]}" for d in DIVISIONES], forma="comparacion"),
         p("Inflación anual de alimentos y de transporte", "inflacion-alimentos", "inflacion-transporte"),
         p("Índice de precios al consumidor, general", "ipc"),
+        p("Inflación anual de Ecuador y de Estados Unidos", "inflacion-anual", "inflacion-eeuu"),
+        p("Precios al productor, variación anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor y tipo de cambio real"),
+        p("Tipo de cambio efectivo real", "tipo-cambio-real"),
     ],
     "empleo": [
         p("Empleo adecuado o pleno, nacional", "adecuado-nacional", desde="2021"),
@@ -326,17 +468,27 @@ PANELES = {
         p("Composición del empleo y desempleo, nacional", "adecuado-nacional", "otro-no-pleno-nacional", "subempleo-nacional", "no-remunerado-nacional", "desempleo-nacional", forma="comparacion"),
     ],
     "externo": [
-        p("Balanza comercial", "balanza-comercial", forma="barras"),
+        p("Balanza comercial", "balanza-comercial", forma="barras", seccion="Comercio exterior mensual"),
         p("Balanza comercial petrolera y no petrolera", "balanza-petrolera", "balanza-no-petrolera"),
         p("Exportaciones e importaciones", "exportaciones", "importaciones"),
         p("Exportaciones por producto principal", "exp-crudo", "exp-camaron", "exp-banano", "exp-cacao", "exp-otros-primarios", "exp-derivados", "exp-flores", "exp-elaborados-mar", "exp-otros-industrializados", "exp-metales", "exp-madera", "exp-elaborados-cacao", "exp-pescado", "exp-atun", "exp-cafe", forma="comparacion"),
         p("Importaciones por uso", "imp-consumo", "imp-combustibles", "imp-materias-primas", "imp-capital", forma="comparacion"),
-        p("Cuenta corriente de la balanza de pagos", "cuenta-corriente", forma="barras"),
+        p("Exportaciones a los principales destinos", *[f"exp-a-{d[2]}" for d in DESTINOS], forma="comparacion"),
+        p("Importaciones desde los principales orígenes", *[f"imp-de-{d[2]}" for d in ORIGENES], forma="comparacion"),
+        p("Exportaciones de camarón y de productos mineros", "exp-camaron", "exp-mineros"),
+        p("Comercio con Estados Unidos y China: exportaciones", "exp-a-eeuu", "exp-a-china"),
+        p("Cuenta corriente", "cuenta-corriente", forma="barras", seccion="Balanza de pagos trimestral"),
         p("Remesas de trabajadores recibidas", "remesas"),
+        p("Componentes de la cuenta corriente", "bp-bienes", "bp-servicios", "bp-ingreso-primario", "bp-ingreso-secundario"),
         p("Inversión extranjera directa", "inversion-directa", forma="barras"),
+        p("Cuenta financiera", "bp-financiera", forma="barras"),
+        p("Posición de inversión internacional neta", "pii-neta"),
+        p("Balanza de pagos, últimos ocho trimestres", *[b[2] for b in BALANZA_PAGOS], forma="tabla", niveles=[b[6] for b in BALANZA_PAGOS]),
     ],
     "petroleo": [
-        p("Precio del crudo Oriente y del WTI", "crudo-oriente", "crudo-wti"),
+        p("Precio del crudo WTI, dato diario", "wti-diario", seccion="Datos diarios"),
+        p("Producción petrolera nacional, dato diario", "produccion-diaria"),
+        p("Precio del crudo Oriente y del WTI", "crudo-oriente", "crudo-wti", seccion="Datos mensuales"),
         p("Producción petrolera promedio diaria", "produccion-petrolera"),
         p("Precio de los crudos ecuatorianos e internacionales", "crudo-brent", "crudo-wti", "crudo-oriente", "crudo-napo", forma="comparacion"),
         p("Producción de crudo por tipo de empresa", "produccion-petroecuador", "produccion-privadas"),
@@ -344,31 +496,37 @@ PANELES = {
         p("Producción nacional de derivados de petróleo", "derivados-produccion"),
     ],
     "fiscal": [
-        p("Resultado global del sector público no financiero (SPNF)", "spnf-resultado-pib", forma="barras"),
+        p("Resultado global del sector público no financiero (SPNF)", "spnf-resultado-pib", forma="barras", seccion="Resultado fiscal"),
         p("Ingresos y erogaciones del SPNF", "spnf-ingresos-pib", "spnf-gastos-pib"),
         p("Resultado global mensual del SPNF", "spnf-resultado", forma="barras"),
         p("Resultado global mensual del gobierno central", "gc-resultado", forma="barras"),
         p("Principales ingresos del SPNF en el mes", "spnf-ingresos-tributarios", "spnf-ingresos-petroleros", "spnf-contribuciones", forma="comparacion"),
         p("Principales erogaciones del SPNF en el mes", "spnf-bienes-servicios", "spnf-sueldos", "spnf-prestaciones", "spnf-intereses", "spnf-inversion", forma="comparacion"),
-        p("Recaudación del Servicio de Rentas Internas (SRI), total del archivo", "sri-total"),
+        p("Recaudación del Servicio de Rentas Internas (SRI), total del archivo", "sri-total", seccion="Recaudación, deuda y subsidios"),
         p("Recaudación del impuesto al valor agregado (IVA) y del impuesto a la renta", "sri-iva", "sri-renta"),
-        p("Saldo de la deuda externa pública", "deuda-externa"),
+        p("Saldo de la deuda pública externa e interna", "deuda-externa", "deuda-interna"),
         p("Subsidios a los combustibles", "spnf-subsidios-combustibles"),
     ],
     "dinero": [
-        p("Reservas internacionales, dato semanal", "reservas"),
-        p("Reservas internacionales, cierre de mes", "reservas-mensual"),
+        p("Reservas internacionales, dato semanal", "reservas", seccion="Datos semanales"),
+        p("Composición de las reservas internacionales, dato semanal", "reservas-divisas-semanal", "reservas-oro-semanal"),
+        p("Depósitos a plazo fijo, de ahorro y a la vista, dato semanal", "depositos-plazo-semanal", "depositos-ahorro-semanal", "depositos-vista-semanal"),
+        p("Crédito privado de bancos y cooperativas, dato semanal", "credito-bancos-semanal", "credito-cooperativas-semanal"),
+        p("Reservas internacionales, cierre de mes", "reservas-mensual", seccion="Datos mensuales"),
+        p("Oferta monetaria (M1) y liquidez total (M2)", "m2", "m1"),
         p("Crédito al sector privado", "credito-privado"),
         p("Crédito privado de bancos y cooperativas", "credito-bancos", "credito-cooperativas"),
-        p("Cuasidinero y depósitos a la vista, dato semanal", "cuasidinero-semanal", "depositos-vista-semanal"),
-        p("Oferta monetaria (M1) y liquidez total (M2)", "m2", "m1"),
+        p("Operaciones de crédito nuevas por segmento", *[f"ops-{k}" for k in "corporativo empresarial pymes consumo micro-minorista micro-simple micro-ampliada inmobiliario".split()], forma="comparacion"),
+        p("Operaciones de crédito nuevas: consumo y productivo corporativo", "ops-consumo", "ops-corporativo"),
         p("Tasas de interés referenciales", "tasa-activa", "tasa-pasiva"),
         p("Cartera vencida del sistema financiero", "cartera-vencida"),
     ],
     "riesgo": [
-        p("Riesgo país, fin de mes", "riesgo-pais"),
+        p("Riesgo país, dato diario", "riesgo-pais-diario"),
+        p("Precio de los bonos soberanos, dato diario", "bono-2030", "bono-2034", "bono-2035", "bono-2039", "bono-2040"),
         p("Riesgo país, promedio del mes", "riesgo-pais-promedio"),
+        p("Riesgo país, fin de mes", "riesgo-pais"),
         p("Tasas internacionales de referencia", "fondos-federales", "tasa-prime"),
-        p("Inflación anual de Ecuador y de Estados Unidos", "inflacion-anual", "inflacion-eeuu"),
+        p("Tasa SOFR, dato diario", "sofr-diaria"),
     ],
 }

@@ -5,8 +5,8 @@ from datetime import date, datetime
 import pytest
 from openpyxl import Workbook
 
-from descarga import bcedata, calendario, semanal, sri
-from descarga.actualizar import atraso
+from descarga import bcedata, calendario, imaec, indicadores, semanal, sri
+from descarga.actualizar import atraso, decimales, es_flujo
 from descarga.red import ErrorDeFuente
 
 
@@ -95,6 +95,63 @@ def test_semanal_corrige_anio_mal_escrito():
     h.append([None, 2026]), h.append([None, *fechas]), h.append(["TOTAL RESERVAS INTERNACIONALES", *range(1, 28)])
     r = semanal.reservas(libro)
     assert r[-2:] == [["2026-02-06", 26.0], ["2026-02-13", 27.0]]
+
+
+def test_semanal_matriz_separa_meses_y_semanas():
+    libro = Workbook()
+    h = libro.active
+    h.title = "IMS2"
+    meses = "Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic".split()
+    h.append([None, "2025", *[None] * 11, 2026]), h.append([None, *meses, "Ene", datetime(2026, 2, 6)])
+    h.append(["1. Posición neta en divisas (1.1+1.2)", *range(1, 15)]), h.append(["2. Oro ", *range(11, 24), "n.d."])
+    m = semanal.matriz(libro, "IMS2")
+    assert m["divisas"]["2025-12"] == 12 and m["divisas"]["2026-01"] == 13 and m["divisas"]["2026-02-06"] == 14
+    assert "2026-02-06" not in m["oro"]  # "n.d." no es un dato
+    h["A4"] = "Otra cosa"
+    with pytest.raises(ErrorDeFuente):
+        semanal.matriz(libro, "IMS2")
+
+
+# Indicadores diarios
+def test_indicadores_diarios():
+    f = lambda fecha, v, m="Puntos Básicos": {"Indicador": "Riesgo País", "Fecha": fecha, "Valor": v, "Medida": m}
+    s = [dict(id="rp", indicador="Riesgo País", medida="Puntos Básicos", habiles=True)]
+    datos = {"vista": [f("2026-12-21", 540.8), f("2026-12-18", 549.2), f("2026-12-19", 549.2), f("2026-12-20", 549.2), {"Indicador": "Oro", "Fecha": "2026-12-18", "Valor": 1, "Medida": "USD"}]}
+    assert indicadores.interpretar(datos, s, "D")["rp"] == [["2026-12-18", 549.2], ["2026-12-21", 540.8]]
+    for malo in ({"vista": [f("2026-12-21", 5.4, "Porcentaje")]}, {"vista": [f("2026-12-21", 1), f("2026-12-21", 2)]}, {"vista": []}, {}):
+        with pytest.raises(ErrorDeFuente):
+            indicadores.interpretar(malo, s, "D")
+    t = [dict(id="q", indicador="PIB", medida="Porcentaje")]
+    assert indicadores.interpretar({"v": [{"Indicador": "PIB", "Fecha": "2026-04-01", "Valor": "  2.1", "Medida": "Porcentaje"}]}, t, "T")["q"] == [["2026-T2", 2.1]]
+
+
+def test_imaec():
+    import io
+    libro = Workbook()
+    for hoja, (_, columnas) in imaec.HOJAS.items():
+        h = libro.create_sheet(hoja)
+        h.append(["Banco Central del Ecuador"]), h.append(["Fecha", *columnas]), h.append(["2026.ene", *range(1, len(columnas) + 1)]), h.append(["Nota: texto"])
+    b = io.BytesIO()
+    libro.save(b)
+    r = imaec.interpretar(b.getvalue())
+    assert r["total"] == [["2026-01", 7.0]] and r["agricultura-variacion"] == [["2026-01", 1.0]]
+
+
+@pytest.mark.parametrize("fecha,mes", [("5/2/2026", "2026-02"), ("28/12/2018 21:50", "2018-12"), ("27-Nov-20", "2020-11"), ("2-dic-21", "2021-12")])
+def test_sri_fechas(fecha, mes):
+    assert sri._mes(fecha) == mes
+
+
+def test_sri_fecha_invalida():
+    with pytest.raises(ErrorDeFuente):
+        sri._mes("12/28/2018")
+
+
+def test_decimales_y_flujos():
+    s = lambda id_, v, u="millones de USD", **k: {"id": id_, "unidad": u, "frecuencia": "M", "tipo": "nivel", "datos": [["2026-10", v], ["2026-11", None]], **k}
+    assert decimales(s("reservas", 10565.87)) == 0 and decimales(s("exp-cacao", 378.3)) == 1 and decimales(s("crudo-oriente", 90.84, "USD por barril")) == 2
+    assert decimales(s("riesgo-pais-diario", 545.75, "puntos básicos")) == 0
+    assert es_flujo(s("exp-cacao", 1)) and not es_flujo(s("reservas-oro", 1)) and not es_flujo(s("credito-bancos", 1))
 
 
 # Aviso de atraso

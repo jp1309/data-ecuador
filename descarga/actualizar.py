@@ -1,6 +1,6 @@
 """Actualización completa: descarga cada fuente, valida, publica lo válido y registra lo que falló.
 
-Uso: python -m descarga.actualizar [bcedata inec semanal sri calendario]
+Uso: python -m descarga.actualizar [bcedata semanal indicadores imaec inec sri calendario]
 Sin argumentos consulta todo. El código de salida es 0 aunque falle una fuente: el sitio sigue
 mostrando el último dato válido y lo avisa. Es 1 solo si no se pudo leer ninguna.
 """
@@ -9,8 +9,9 @@ from __future__ import annotations
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from . import almacen, bcedata, calendario, inec, periodos, semanal, sri
-from .catalogo import (AMBITOS, BCE, CUADROS, EMPLEO, MUSD, NOTA_EMPLEO, PANELES, PCT, PORTADA, PP, SECTORES, SEMANAL, SRI)
+from . import almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
+from .catalogo import (AMBITOS, BCE, CINTA, CUADROS, EMPLEO, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
+                       SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
 
 ECUADOR = timezone(timedelta(hours=-5))
@@ -18,10 +19,32 @@ GRACIA = 4  # días entre la fecha del calendario y el aviso de atraso
 FUENTES = {
     "bcedata": ("BCEData, Banco Central del Ecuador (BCE)", bcedata.PORTAL),
     "semanal": ("Reporte Monetario Semanal, Banco Central del Ecuador (BCE)", semanal.INDICE),
+    "indicadores": ("Indicadores diarios, Banco Central del Ecuador (BCE)", indicadores.PORTAL),
+    "imaec": ("Indicador Mensual de Actividad Económica (IMAEc), Banco Central del Ecuador (BCE)", imaec.INDICE),
     "inec": ("Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC)", f"{inec.SITIO}/estadisticas-laborales-enemdu/"),
     "sri": ("Datos abiertos, Servicio de Rentas Internas (SRI)", sri.PORTAL),
     "calendario": ("Calendario de publicaciones, Banco Central del Ecuador (BCE)", "https://contenido.bce.fin.ec/calendario-de-publicaciones/"),
 }
+
+
+def decimales(serie: dict) -> int:
+    """Decimales que se muestran en pantalla. Las descargas llevan siempre el valor completo."""
+    if serie["unidad"] in ("vehículos", PB, "USD por onza troy"):
+        return 0
+    if serie["unidad"] in ("USD por barril", PCT) or serie["id"] == "inflacion-mensual":
+        return 2
+    recientes = [abs(v) for _, v in serie["datos"] if v is not None][-24:]
+    return 0 if recientes and max(recientes) >= 1000 else 1
+
+
+EXISTENCIAS = ("m1", "m2", "especies-", "depositos-", "cuasidinero", "reservas", "deuda-", "pii-", "cemento-inventarios", "credito-", "cartera-")
+
+
+def es_flujo(s: dict) -> bool:
+    """Un flujo del periodo se puede sumar en 12 meses. Un saldo a una fecha (reservas, deuda, crédito) no."""
+    if s["id"].startswith("imaec-"):
+        return s["tipo"] == "indice" and not s["id"].endswith("ajustado")
+    return s["frecuencia"] in "MT" and s["unidad"] in (MUSD, "vehículos", "miles de barriles", "miles de toneladas métricas") and not s["id"].startswith(EXISTENCIAS)
 
 
 class Registro:
@@ -36,6 +59,7 @@ class Registro:
         serie = {**serie, "origen": fuente}
         serie.setdefault("nota", "")
         serie["datos"] = [[p, None if v is None else round(v, 6)] for p, v in serie["datos"]]
+        serie["dec"] = decimales(serie)
         problemas = almacen.guardar_serie(serie, hoy=self.hoy, rango=rango)
         if problemas:
             self.fallo(fuente, f"{serie['nombre']}: {'; '.join(problemas)}")
@@ -81,16 +105,46 @@ def series_inec(reg: Registro) -> None:
 
 
 def series_semanales(reg: Registro) -> None:
-    datos, url = semanal.actualizar()
-    comun = {"unidad": MUSD, "tipo": "nivel", "dif": None, "sector": "dinero", "fuente": f"{BCE}, Reporte Monetario Semanal", "fuente_url": semanal.INDICE}
-    for clave, (id_, nombre, corto) in SEMANAL.items():
-        nota = ("Saldo en la fecha de corte de cada reporte y al cierre de cada mes." if clave == "reservas" else
-                "Cifras provisionales en la fecha de corte de cada reporte y al cierre de cada mes. Empieza en enero de 2026: cada reporte solo conserva las semanas de su mes.")
-        reg.guardar("semanal", {**comun, "id": id_, "nombre": nombre, "corto": corto, "frecuencia": "S", "nota": nota,
-                                "cuadro": "Hoja IMS5, sistema de balances" if clave == "reservas" else "Hoja IMS1, panorama financiero", "datos": datos[clave]})
-    reg.guardar("semanal", {**comun, "id": "credito-privado", "nombre": "Crédito al sector privado, cierre de mes", "corto": "Crédito privado", "frecuencia": "M",
-                            "nota": "Panorama financiero: bancos, cooperativas y demás entidades. Los últimos meses son provisionales.",
-                            "cuadro": "Hoja IMS1, panorama financiero", "datos": datos["credito_mensual"]})
+    datos = semanal.actualizar()
+    comun = {"unidad": MUSD, "tipo": "nivel", "dif": None, "sector": "dinero", "fuente": f"{BCE}, {RMS}", "fuente_url": semanal.INDICE}
+    reg.guardar("semanal", {**comun, "id": "reservas", "nombre": "Reservas internacionales, dato semanal", "corto": "Reservas", "frecuencia": "S",
+                            "nota": "Saldo en la fecha de corte de cada reporte y al cierre de cada mes.", "cuadro": "Hoja IMS5, sistema de balances", "datos": datos["reservas"]})
+    for clave, (id_s, id_m, nombre, corto, hoja) in SEMANAL.items():
+        base = {**comun, "corto": corto, "cuadro": f"Hoja {hoja}"}
+        if id_s:
+            reg.guardar("semanal", {**base, "id": id_s, "nombre": f"{nombre}, dato semanal", "frecuencia": "S", "datos": datos["semanas"][clave],
+                                    "nota": "Cifras provisionales en la fecha de corte de cada reporte y al cierre de cada mes. Cada reporte solo conserva las semanas de su mes, por lo que la historia comienza con los reportes de 2026."})
+        if id_m:
+            reg.guardar("semanal", {**base, "id": id_m, "nombre": f"{nombre}, cierre de mes", "frecuencia": "M", "datos": datos["meses"][clave],
+                                    "nota": "Saldo al final del mes. Los últimos meses son provisionales."})
+
+
+def series_indicadores(reg: Registro) -> None:
+    grupos: dict[tuple, list] = {}
+    for x in INDICADORES:
+        grupos.setdefault((x["archivo"], x["frecuencia"]), []).append(x)
+    for (archivo, frecuencia), lista in grupos.items():
+        for x in lista:
+            x.setdefault("medida", "")
+        try:
+            datos = indicadores.descargar(archivo, lista, frecuencia)
+        except ErrorDeFuente as e:
+            reg.fallo("indicadores", str(e))
+            continue
+        for x in lista:
+            f = x.get("escala", 1)
+            reg.guardar("indicadores", {**{k: x.get(k) for k in ("id", "nombre", "corto", "unidad", "tipo", "dif", "sector", "frecuencia")}, "nota": x.get("nota", ""),
+                                        "fuente": BCE, "fuente_url": indicadores.PORTAL, "cuadro": f"Series de datos de la portada, {x['indicador']}",
+                                        "datos": [[p, v * f] for p, v in datos[x["id"]]]}, rango=x.get("rango"))
+
+
+def series_imaec(reg: Registro) -> None:
+    datos = imaec.descargar()
+    for clave, id_, nombre, corto, tipo in IMAEC:
+        tasa = tipo == "tasa"
+        reg.guardar("imaec", {"id": id_, "nombre": nombre, "corto": corto, "tipo": tipo, "dif": PP if tasa else None, "sector": "actividad", "frecuencia": "M",
+                              "unidad": "% frente al mismo mes del año anterior" if tasa else "índice, 2018 = 100", "nota": NOTA_IMAEC + (" Variación de la serie ajustada, calculada por el BCE." if tasa else ""),
+                              "fuente": BCE, "fuente_url": imaec.INDICE, "cuadro": "Cuadros de resultados del IMAEc", "datos": datos[clave]}, rango=(-95, 500))
 
 
 def series_sri(reg: Registro) -> None:
@@ -132,9 +186,11 @@ def reglas() -> dict[str, tuple[str | None, int]]:
     r = {x["id"]: (c.get("publicacion"), x.get("rezago", c["rezago"])) for c in CUADROS for x in c["series"]}
     r |= {f"{k}-{a}": (None, 40) for k in EMPLEO for a in AMBITOS}
     r |= {v[0]: (None, 45) for v in SRI["recaudacion"].values()} | {v[0]: (None, 30) for v in SRI["vehiculos"].values()}
-    r |= {v[0]: (None, 20) for v in SEMANAL.values()}
+    r |= {v[0]: ("Reporte de Datos Monetario Semanal", 20) if v[0].startswith("reservas") else (None, 20) for v in SEMANAL.values() if v[0]}
+    r |= {v[1]: (None, 45) for v in SEMANAL.values() if v[1]}
     r["reservas"] = ("Reporte de Datos Monetario Semanal", 12)
-    r["credito-privado"] = (None, 45)
+    r |= {x["id"]: (x.get("publicacion"), x["rezago"]) for x in INDICADORES}
+    r |= {x[1]: ("Reporte del IMAEc", 90) for x in IMAEC}
     return r
 
 
@@ -150,7 +206,7 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
         completas[id_] = serie
         con_dato = [d for d in serie["datos"] if d[1] is not None]
         ficha = {k: v for k, v in serie.items() if k != "datos"}
-        ficha |= {"desde": con_dato[0][0], "n": len(con_dato), "ultimos": serie["datos"][-2:],
+        ficha |= {"flujo": es_flujo(serie), "desde": con_dato[0][0], "n": len(con_dato), "ultimos": serie["datos"][-2:],
                   "consultado": reg.validas.get(id_) or previo.get(id_, {}).get("consultado") or serie["actualizado"],
                   "atraso": atraso(con_dato[-1][0], serie["frecuencia"], reg.hoy, eventos, publicacion, rezago)}
         fichas.append(ficha)
@@ -160,10 +216,12 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     def recorte(id_):
         if id_ not in por_id:
             return None
-        n = {"M": 85, "T": 41, "A": 26, "S": 160}[por_id[id_]["frecuencia"]]
+        n = {"M": 121, "T": 61, "A": 26, "S": 270, "D": 1310}[por_id[id_]["frecuencia"]]
         return {**por_id[id_], "datos": completas[id_]["datos"][-n:]}
     almacen.escribir("portada.json", {"indicadores": [{"titulo": t, "id": i, "serie": recorte(i), "apoyo": {"titulo": at, "serie": recorte(a)} if a else None}
-                                                      for i, t, a, at in PORTADA]})
+                                                      for i, t, a, at in PORTADA],
+                                      "cinta": [{**recorte(i), "rotulo": r, "datos": recorte(i)["datos"][-300:]} for i, r in CINTA if i in por_id]})
+    almacen.escribir("mapa.json", {"grupos": [{"nombre": n, "series": [{**por_id[i], "datos": completas[i]["datos"][-144:]} for i in ids if i in por_id]} for n, ids in MAPA]})
     almacen.escribir("sectores.json", {"sectores": [{"id": i, "nombre": n, "descripcion": d, "paneles": PANELES[i]} for i, n, d in SECTORES]})
 
     anterior = {f["id"]: f for f in (almacen.leer("estado.json") or {}).get("fuentes", [])}
@@ -184,7 +242,8 @@ def main(pedidas: list[str]) -> int:
     hoy = datetime.now(ECUADOR).date()
     reg = Registro(hoy)
     consultadas = pedidas or list(FUENTES)
-    tareas = {"bcedata": series_bcedata, "semanal": series_semanales, "inec": series_inec, "sri": series_sri}
+    tareas = {"bcedata": series_bcedata, "semanal": series_semanales, "indicadores": series_indicadores, "imaec": series_imaec,
+              "inec": series_inec, "sri": series_sri}
     if "calendario" in consultadas:
         try:
             almacen.escribir("calendario.json", {"eventos": calendario.descargar()})
