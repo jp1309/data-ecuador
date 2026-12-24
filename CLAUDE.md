@@ -1,0 +1,32 @@
+# Data Ecuador
+
+Portal público con las estadísticas económicas más actualizadas de Ecuador. Público: economistas, periodistas y ciudadanía. Proyecto personal e independiente: no lleva marca ni mención de ninguna institución empleadora.
+
+## Decisiones tomadas
+
+- Descarga y validación en Python; actualización diaria con GitHub Actions; sitio estático para GitHub Pages, sin compilación ni dependencias externas en el navegador.
+- Diseño editorial y sobrio, con color, tipografía sans-serif, etiquetas directas, modo claro y oscuro, y pensado también para celular.
+- Solo datos y notas metodológicas. Sin comentarios interpretativos.
+- El índice semanal de actividad queda para una segunda fase.
+
+## Reglas de datos
+
+1. Nunca inventar, estimar ni rellenar datos. Si algo falta, se dice en pantalla.
+2. Cada cifra lleva fuente, periodo y fecha de actualización.
+3. Cada descarga se valida antes de reemplazar la anterior (`descarga/validar.py`). Si una fuente falla, se conserva el último dato válido y se avisa en pantalla.
+4. Los servidores públicos se consultan con pausas (`descarga/red.py`) y nunca en paralelo.
+5. Los archivos crudos del Servicio de Rentas Internas (SRI) pesan más de 80 MB: se agregan al vuelo y no se suben al repositorio.
+6. No se publican nombres ni correos de funcionarios que aparecen en el calendario del Banco Central del Ecuador (BCE).
+7. La lectura de BCEData está aislada en `descarga/bcedata.py`, con pruebas. Es un servicio sin documentación pública y puede cambiar.
+
+## Reglas de presentación
+
+- Títulos de gráficos descriptivos (variable, unidad, periodo), nunca interpretativos.
+- Verificar el signo de toda comparación. El cambio de una tasa se expresa en puntos porcentuales; el de un saldo que puede ser negativo, en unidades y no en porcentaje.
+- Los colores de variación indican dirección, no si el cambio es bueno o malo.
+- Español con tildes correctas, sin rayas largas, y cada sigla definida en su primer uso en cada página.
+- Un solo eje vertical por gráfico. Series de unidades distintas se comparan con índice base 100, variación o paneles separados.
+
+## Requiere confirmación del autor
+
+Hacer público el repositorio, publicar el sitio, fusionar un pull request o usar un servicio de pago.
