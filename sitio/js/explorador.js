@@ -1,7 +1,7 @@
 import { html, temporal } from "./grafico.js";
-import { $, PALETA, buscar, color, datos, descargar, fallo, pieFuente, serie, tabla } from "./marco.js";
+import { $, PALETA, buscar, color, datos, descargar, fallo, inicial, pieFuente, serie, tabla, valorTexto, vigencia } from "./marco.js";
 import { FRECUENCIAS, admite, fechaFin, fechaInicio, nombrePeriodo, transformar, ultimo } from "./series.js";
-import { RANGOS, control, limites, recortar } from "./tiempo.js";
+import { RANGOS, control, eligeMes, limites, recortar } from "./tiempo.js";
 
 const MAXIMO = 5, MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 const url = new URLSearchParams(location.search);
@@ -10,7 +10,7 @@ function rangoDe(u) {
   const [desde, hasta] = ["desde", "hasta"].map((k) => (MES.test(u.get(k) ?? "") ? u.get(k) : ""));
   return desde || hasta ? { desde, hasta } : { clave: RANGOS[u.get("r")] ? u.get("r") : "10A" };
 }
-let nombres = {};
+let nombres = {}, mando, baseMes;
 const colores = new Map(); // el color sigue a la serie: quitar una no repinta las demás
 let catalogo = [], turno = 0;
 
@@ -55,12 +55,13 @@ async function dibujar() {
   if (!series.length) { $("#aviso").hidden = true; lugar.replaceChildren(html("p", { clase: "vacio" }, "Elija al menos una serie de la lista.")); return; }
 
   const fin = Math.max(...series.map((s) => fechaFin(ultimo(s.datos).periodo))), corte = limites(estado.rango, fin)[0];
+  mando.cubrir(Math.min(...series.map((s) => fechaInicio(s.datos.find((d) => d[1] !== null)[0]))), fin);
   if (estado.modo === "base100") {
     const aptas = series.filter((s) => admite.base100(s));
     const inicio = Math.max(Number.isFinite(corte) ? corte : 0, ...aptas.map((s) => fechaInicio(s.datos.find((d) => d[1] > 0)[0])));
     const valida = estado.base && aptas.every((s) => periodoBase(s, estado.base));
     if (!valida) estado.base = new Date(inicio + 32 * 864e5).toISOString().slice(0, 7);
-    $("#base").value = estado.base;
+    baseMes.limitar(Math.min(...aptas.map((s) => fechaInicio(s.datos.find((d) => d[1] > 0)[0]))), fin); baseMes.poner(fechaInicio(estado.base));
   }
   const bases = {}, listas = [];
   for (const s of series) {
@@ -85,8 +86,8 @@ async function dibujar() {
   lugar.replaceChildren(...[...grupos].map(([unidad, g]) => {
     const caja = html("div", { clase: "grafico" }), puntos = g.map((s) => recortar(s, estado.rango, { t: fin, datos: s.datosT })), conDato = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
     const titulo = g.length === 1 ? g[0].nombre : g.map((s) => s.corto).join(", ");
-    const nodo = html("figure", { clase: "panel" }, html("h2", {}, titulo), html("p", { clase: "unidad" }, `${unidad[0].toUpperCase()}${unidad.slice(1)}${conDato.length ? `. ${nombrePeriodo(conDato[0])} a ${nombrePeriodo(conDato.at(-1))}` : ""}`),
-      g.length > 1 ? html("ul", { clase: "leyenda breve" }, ...g.map((s) => html("li", {}, html("i", { style: `background:${colorDe(s.id)}` }), s.corto))) : null,
+    const nodo = html("figure", { clase: "panel" }, html("h2", {}, titulo), html("p", { clase: "unidad" }, `${inicial(unidad)}.`), vigencia(g, conDato.length ? [conDato[0], conDato.at(-1)] : []),
+      html("ul", { clase: "leyenda" }, ...g.map((s, i) => { const u = ultimo(puntos[i]); return html("li", {}, html("i", { style: `background:${colorDe(s.id)}` }), `${s.corto} `, html("strong", {}, u ? valorTexto({ ...s, unidad: s.modo === "nivel" ? s.unidad : s.unidadT }, u.valor) : "sin dato")); })),
       caja, pieFuente(g),
       html("details", { clase: "acciones" }, html("summary", {}, "Ver tabla"), tabla(g, puntos)));
     queueMicrotask(() => temporal(caja, g.map((s, i) => ({ ...s, unidad: s.unidadT, puntos: puntos[i], color: colorDe(s.id) })), { alto: grupos.size > 1 ? 240 : Math.max(260, Math.min(430, innerWidth * 0.5)), etiqueta: `${titulo}. ${unidad}` }));
@@ -107,7 +108,8 @@ try {
   $("#sector").append(...sectores.map((s) => html("option", { value: s.id }, s.nombre)));
   $("#busca").addEventListener("input", listar); $("#sector").addEventListener("change", listar);
   document.querySelectorAll("#modo button").forEach((b) => b.addEventListener("click", () => { estado.modo = b.value; dibujar(); }));
-  $("#rango").replaceChildren(control({ claves: ["6M", "1A", "3A", "5A", "10A", "TODO"], inicial: estado.rango, alCambiar: (r) => { estado.rango = r; dibujar(); } }).nodo);
-  $("#base").addEventListener("change", (e) => { estado.base = e.target.value; dibujar(); });
+  mando = control({ claves: ["6M", "1A", "3A", "5A", "10A", "TODO"], inicial: estado.rango, min: Date.UTC(2000, 0, 1), max: Date.now(), alCambiar: (r) => { estado.rango = r; dibujar(); } });
+  $("#rango").replaceChildren(mando.nodo);
+  baseMes = eligeMes("Mes base", () => { estado.base = baseMes.leer(); dibujar(); }); $("#campo-base").replaceChildren(baseMes.nodo);
   listar(); await dibujar();
 } catch (e) { fallo($("#graficos"), e); }

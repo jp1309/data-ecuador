@@ -1,7 +1,7 @@
 // Mapa de calor: variación de la suma móvil de 12 meses por serie y mes.
 import { html, temporal } from "./grafico.js";
 import { $, datos, fallo, fecha, fichaUrl, guardar, inicial } from "./marco.js";
-import { conSigno, desplazar, fechaFin, nombrePeriodo, numero, sumaMovil, transformar, ultimo } from "./series.js";
+import { conSigno, desplazar, fechaFin, fechaInicio, nombrePeriodo, numero, sumaMovil, transformar, ultimo } from "./series.js";
 import { control, limites } from "./tiempo.js";
 
 const MES = ["E", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"], CORTES = [1, 5, 10, 20];
@@ -64,7 +64,7 @@ try {
   $("#mapa").addEventListener("pointerleave", () => (globo.hidden = true));
   addEventListener("scroll", () => (globo.hidden = true), { passive: true });
 
-  $("#rango").replaceChildren(control({ claves: ["1A", "2A", "3A", "5A", "TODO"], inicial: "2A", alCambiar: (r) => { rango = r; pintar(); } }).nodo);
+  $("#rango").replaceChildren(control({ claves: ["1A", "2A", "3A", "5A", "TODO"], inicial: "2A", min: fechaInicio(filas.flatMap((f) => [...f.medidas.var_anual].filter((d) => d[1] !== null).map((d) => d[0])).sort()[0]), max: fechaFin(cierre()), alCambiar: (r) => { rango = r; pintar(); } }).nodo);
   $("#grupo").addEventListener("change", (ev) => { grupo = ev.target.value; pintar(); });
   document.querySelectorAll("#medida button").forEach((b) => b.addEventListener("click", () => { medida = b.value; document.querySelectorAll("#medida button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); pintar(); }));
   $("#leyenda").replaceChildren(...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => html("li", {}, html("i", { clase: `c${i}` }), { "-4": "−20 o menos", "-3": "−20 a −10", "-2": "−10 a −5", "-1": "−5 a −1", 0: "−1 a 1", 1: "1 a 5", 2: "5 a 10", 3: "10 a 20", 4: "20 o más" }[i])));

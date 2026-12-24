@@ -577,8 +577,7 @@ PORTADA = [
 
 
 def p(titulo, *series, forma="linea", desde=None, seccion=None, niveles=None):
-    """forma: linea, barras (una serie con signo), comparacion (último periodo de varias series) o tabla
-    (últimos ocho periodos). seccion abre un subtítulo antes del panel."""
+    """forma: linea, barras (una serie con signo), comparacion (dos periodos de varias series) o tabla. seccion abre un subtítulo antes del panel."""
     return {k: v for k, v in {"titulo": titulo, "series": list(series), "forma": forma, "desde": desde, "seccion": seccion, "niveles": niveles}.items() if v is not None}
 
 
@@ -616,11 +615,11 @@ PANELES = {
         p("Tipo de cambio efectivo real", "tipo-cambio-real"),
     ],
     "empleo": [
-        p("Empleo adecuado o pleno, nacional", "adecuado-nacional", desde="2021", seccion="Dato mensual"),
-        p("Desempleo, nacional", "desempleo-nacional", desde="2021"),
-        p("Empleo adecuado o pleno, por área", "adecuado-urbano", "adecuado-rural", desde="2021"),
-        p("Empleo adecuado o pleno, por sexo", "adecuado-hombres", "adecuado-mujeres", desde="2021"),
-        p("Desempleo, por sexo", "desempleo-hombres", "desempleo-mujeres", desde="2021"),
+        p("Empleo adecuado o pleno, nacional", "adecuado-nacional", seccion="Dato mensual"),
+        p("Desempleo, nacional", "desempleo-nacional"),
+        p("Empleo adecuado o pleno, por área", "adecuado-urbano", "adecuado-rural"),
+        p("Empleo adecuado o pleno, por sexo", "adecuado-hombres", "adecuado-mujeres"),
+        p("Desempleo, por sexo", "desempleo-hombres", "desempleo-mujeres"),
         p("Composición del empleo y desempleo, nacional", "adecuado-nacional", "otro-no-pleno-nacional", "subempleo-nacional", "no-remunerado-nacional", "desempleo-nacional", forma="comparacion"),
         p("Empleo adecuado o pleno por ciudad", *[f"adecuado-{c}-t" for c in CIUDADES], seccion="Dato trimestral por ciudad"),
         p("Desempleo por ciudad", *[f"desempleo-{c}-t" for c in CIUDADES]),
@@ -652,7 +651,7 @@ PANELES = {
         p("Cuenta financiera", "bp-financiera", forma="barras"),
         p("Posición de inversión internacional neta", "pii-neta"),
         p("Saldo de la deuda externa privada", "deuda-privada"),
-        p("Balanza de pagos, últimos ocho trimestres", *[b[2] for b in BALANZA_PAGOS], forma="tabla", niveles=[b[6] for b in BALANZA_PAGOS]),
+        p("Balanza de pagos por cuenta", *[b[2] for b in BALANZA_PAGOS], forma="tabla", niveles=[b[6] for b in BALANZA_PAGOS]),
     ],
     "petroleo": [
         p("Precio del crudo WTI, dato diario", "wti-diario", seccion="Datos diarios"),

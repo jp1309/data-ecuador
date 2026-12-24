@@ -1,12 +1,12 @@
 // Ficha de una serie: valor, gráfico con filtro de tiempo, estadísticas, datos recientes y series cercanas.
 import { html, navegador, temporal } from "./grafico.js";
 import { $, avisoAtraso, color, datos, descargar, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto } from "./marco.js";
-import { FRECUENCIAS, admite, cambio, conSigno, decimales, fechaFin, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
+import { FRECUENCIAS, admite, cambio, conSigno, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, limites, recortar } from "./tiempo.js";
 
 const MODOS = { nivel: "Nivel", var_previa: { D: "Variación diaria", S: "Variación semanal", M: "Variación mensual", T: "Variación trimestral", A: "Variación anual" }, var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses" };
 const CLAVES = { D: ["1M", "3M", "6M", "EA", "1A", "5A", "TODO"], S: ["3M", "6M", "EA", "1A", "3A", "TODO"], M: ["1A", "3A", "5A", "10A", "TODO"], T: ["1A", "3A", "5A", "10A", "TODO"], A: ["10A", "TODO"] };
-const url = new URLSearchParams(location.search);
+const url = new URLSearchParams(location.search), ultimoPrimero = (s) => s.datos.find((d) => d[1] !== null)[0];
 
 try {
   const [{ series: catalogo }, { sectores }] = await Promise.all([datos("catalogo.json"), datos("sectores.json")]);
@@ -35,14 +35,14 @@ try {
     const q = new URLSearchParams({ id: s.id, ...(estado.modo !== "nivel" ? { modo: estado.modo } : {}), ...(estado.rango.clave ? { r: estado.rango.clave } : {}) });
     history.replaceState(null, "", `?${q}`);
   }
-  const mando = control({ claves: CLAVES[s.frecuencia], inicial: estado.rango, tipo: "SD".includes(s.frecuencia) ? "date" : "month", alCambiar: (rango) => {
+  const mando = control({ claves: CLAVES[s.frecuencia], inicial: estado.rango, tipo: "SD".includes(s.frecuencia) ? "dia" : "mes", min: fechaInicio(ultimoPrimero(s)), max: fechaFin(r.periodo), alCambiar: (rango) => {
     estado.rango = rango;
     if (!rango.clave) { const [x0, x1] = limites(rango); ventana(x0, x1); }
     dibujar();
   } });
   let ventana = () => {};
   const navegar = () => {
-    ventana = navegador($("#navegador"), { ...t, puntos: t.datosT, color: tono }, ([t0, t1]) => { estado.rango = { t0, t1 }; mando.mostrar(t0, t1); dibujar(); });
+    ventana = navegador($("#navegador"), { ...t, puntos: t.datosT, color: tono }, ([t0, t1]) => { estado.rango = { t0, t1 }; mando.ventana(t0, t1); dibujar(); });
   };
   $("#rango").replaceChildren(mando.nodo);
   const modos = Object.keys(MODOS).filter((m) => admite[m](s) && !(m === "var_anual" && s.frecuencia === "A"));
