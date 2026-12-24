@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendario de publicaciones | Data Ecuador</title>
+  <meta name="description" content="Fechas de publicación de las estadísticas del Banco Central del Ecuador y series con datos atrasados.">
+  <meta property="og:title" content="Calendario de publicaciones | Data Ecuador">
+  <meta property="og:description" content="Fechas de publicación de las estadísticas del Banco Central del Ecuador y series con datos atrasados.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/calendario.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
+        <a href="explorador.html">Explorador</a>
+        <a href="calendario.html" aria-current="page">Calendario</a>
+        <a href="metodologia.html">Metodología</a>
+      </nav>
+    </div>
+  </header>
+  <div class="apertura">
+    <div class="ancho">
+      <div>
+        <h1>Calendario</h1>
+        <p>Fechas de publicación previstas por el Banco Central del Ecuador (BCE) y series del portal con datos atrasados.</p>
+      </div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <section class="seccion" id="atrasos">
+      <div class="ancho">
+        <h2>Series con dato atrasado</h2>
+        <div id="atrasos-lista"><p class="vacio">Cargando datos…</p></div>
+      </div>
+    </section>
+    <section class="seccion">
+      <div class="ancho">
+        <h2>Publicaciones del BCE</h2>
+        <p class="texto" id="cobertura"></p>
+        <p class="texto unidad" style="margin-top:.4rem">Este calendario cubre solo al BCE. No incluye las fechas del Instituto Nacional de Estadística y Censos (INEC) ni del Servicio de Rentas Internas (SRI).</p>
+        <div class="controles">
+          <div class="segmento" id="alcance" role="group" aria-label="Fechas"><button type="button" value="proximas">Próximas</button><button type="button" value="todo">Todo el año</button></div>
+          <div><label class="oculto" for="categoria">Categoría</label><select class="campo" id="categoria"><option value="">Todas las categorías</option></select></div>
+        </div>
+        <ol class="agenda" id="agenda"></ol>
+      </div>
+    </section>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

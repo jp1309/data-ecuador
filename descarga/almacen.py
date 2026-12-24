@@ -34,8 +34,8 @@ def escribir(ruta: str, contenido, raiz: Path | None = None) -> bool:
 def guardar_serie(serie: dict, *, hoy: date | None = None, rango=None, raiz: Path | None = None) -> list[str]:
     """Valida y publica. Si hay problemas no toca el archivo anterior y los devuelve.
 
-    `consultado` es el día de la última descarga válida; `actualizado`, el día en que
-    este portal vio cambiar los datos por última vez.
+    `actualizado` es el día en que este portal vio cambiar los datos por última vez. El día de la
+    última consulta va en catalogo.json, para no reescribir cada archivo a diario.
     """
     hoy = hoy or date.today()
     ruta = f"series/{serie['id']}.json"
@@ -44,7 +44,6 @@ def guardar_serie(serie: dict, *, hoy: date | None = None, rango=None, raiz: Pat
     if problemas:
         return problemas
     igual = previa is not None and previa["datos"] == [list(d) for d in serie["datos"]]
-    serie = {**serie, "consultado": hoy.isoformat(),
-             "actualizado": previa["actualizado"] if igual else hoy.isoformat()}
+    serie = {**serie, "actualizado": previa["actualizado"] if igual else hoy.isoformat()}
     escribir(ruta, serie, raiz)
     return []

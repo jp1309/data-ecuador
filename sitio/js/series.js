@@ -59,51 +59,87 @@ export const conSigno = (v, d = 1) => {
   const t = numero(v, d);
   return v > 0 && /[1-9]/.test(t) ? "+" + t : t;
 };
-/** Decimales suficientes para distinguir los valores de un eje o una serie. */
-export function decimalesPara(maximo) {
-  const a = Math.abs(maximo);
-  return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 1 : 2;
-}
+/** Decimales que se muestran. Las descargas llevan siempre el valor completo. */
+export const decimales = (s) => (s.modo && !["nivel", "suma12"].includes(s.modo) ? 1 : s.dec ?? 1);
 
 // tipo: "nivel" (positivo), "indice", "saldo" (puede ser negativo), "tasa" (en porcentaje o puntos).
+// flujo: se puede sumar en 12 meses (exportaciones, ventas); un saldo a una fecha (reservas, crédito) no.
 export const admite = {
   nivel: () => true,
-  var_previa: () => true,
-  var_anual: (s) => s.frecuencia in PASOS_ANIO,
-  base100: (s) => s.tipo === "nivel" || s.tipo === "indice",
+  // Un acumulado desde enero vuelve a empezar cada año: solo se compara con el mismo mes del año anterior.
+  var_previa: (s) => !/acumulado desde enero/.test(s.unidad),
+  var_anual: () => true,
+  suma12: (s) => !!s.flujo && s.tipo !== "indice",
+  var_suma12: (s) => !!s.flujo && s.tipo !== "saldo",
+  base100: (s) => admite.var_previa(s) && s.tipo === "nivel" || s.tipo === "indice",
 };
 const relativa = (s) => s.tipo === "nivel" || s.tipo === "indice";
 
-function previo(s, mapa, i, pasos) {
-  const p = desplazar(s.datos[i][0], -pasos);
-  if (p === null) return i > 0 ? s.datos[i - 1][1] : null;
-  return mapa.get(p) ?? null;
+/** Posición del dato con que se compara el dato i, o -1. `indice` es Map(periodo → posición). */
+export function anterior(s, indice, i, anual) {
+  const p = s.datos[i][0], q = desplazar(p, -(anual ? PASOS_ANIO[s.frecuencia] : 1));
+  if (q !== null) return indice.get(q) ?? -1;
+  if (!anual) return i - 1;
+  // Diaria y semanal: última observación hasta la misma fecha del año anterior, con tolerancia de 7 o 10 días.
+  const t = Date.UTC(+p.slice(0, 4) - 1, +p.slice(5, 7) - 1, +p.slice(8)), margen = (s.frecuencia === "D" ? 7 : 10) * DIA;
+  let a = 0, b = i - 1, r = -1;
+  while (a <= b) { const m = (a + b) >> 1; if (fechaInicio(s.datos[m][0]) <= t) { r = m; a = m + 1; } else b = m - 1; }
+  while (r >= 0 && s.datos[r][1] === null) r--;
+  return r >= 0 && t - fechaInicio(s.datos[r][0]) <= margen ? r : -1;
+}
+export const posiciones = (s) => new Map(s.datos.map(([p], i) => [p, i]));
+/** Suma de los últimos 12 meses (o 4 trimestres). Vacía si falta alguno: nunca se completa. */
+export function sumaMovil(s) {
+  const n = PASOS_ANIO[s.frecuencia];
+  return s.datos.map(([p], i) => {
+    const t = s.datos.slice(Math.max(0, i - n + 1), i + 1);
+    return [p, t.length === n && t[0][0] === desplazar(p, 1 - n) && t.every((d) => d[1] !== null) ? t.reduce((a, d) => a + d[1], 0) : null];
+  });
 }
 
 /** Aplica una transformación. Si falta el dato de comparación, el resultado queda vacío: nunca se rellena. */
 export function transformar(s, modo, base = null) {
-  if (modo === "nivel") return { ...s, datosT: s.datos, unidadT: s.unidad };
+  if (modo === "nivel") return { ...s, modo, datosT: s.datos, unidadT: s.unidad };
   if (!admite[modo](s)) return null;
-  const mapa = new Map(s.datos);
+  const mapa = new Map(s.datos), indice = posiciones(s);
+  if (modo === "suma12") return { ...s, modo, datosT: sumaMovil(s), unidadT: `${s.unidad}, suma de 12 meses` };
+  if (modo === "var_suma12") {
+    const suma = sumaMovil(s), n = PASOS_ANIO[s.frecuencia];
+    const datosT = suma.map(([p, v], i) => { const a = suma[indice.get(desplazar(p, -n)) ?? -1]?.[1] ?? null; return [p, v !== null && a > 0 ? (v / a - 1) * 100 : null]; });
+    return { ...s, modo, datosT, unidadT: "variación en % de la suma de 12 meses frente a los 12 meses previos" };
+  }
   if (modo === "base100") {
     const ref = base && mapa.get(base) != null ? base : null;
     if (!ref || !(mapa.get(ref) > 0)) return null;
     const b = mapa.get(ref);
-    return { ...s, base: ref, datosT: s.datos.map(([p, v]) => [p, v === null ? null : (v / b) * 100]), unidadT: `índice, ${nombrePeriodo(ref)} = 100` };
+    return { ...s, modo, base: ref, datosT: s.datos.map(([p, v]) => [p, v === null ? null : (v / b) * 100]), unidadT: `índice, ${nombrePeriodo(ref)} = 100` };
   }
-  const pasos = modo === "var_anual" ? PASOS_ANIO[s.frecuencia] : 1;
   const datosT = s.datos.map(([p, v], i) => {
-    const a = previo(s, mapa, i, pasos);
+    const a = s.datos[anterior(s, indice, i, modo === "var_anual")]?.[1] ?? null;
     if (v === null || a === null) return [p, null];
     if (!relativa(s)) return [p, v - a];
     return [p, a > 0 ? (v / a - 1) * 100 : null];
   });
-  const frente = modo === "var_anual" ? "mismo periodo del año anterior" : PREVIO[s.frecuencia];
-  return { ...s, datosT, unidadT: `${relativa(s) ? "variación en %" : unidadDiferencia(s)} frente al ${frente}`.replace("al semana", "a la semana") };
+  const frente = modo === "var_anual" ? s.frecuencia in PASOS_ANIO ? "mismo periodo del año anterior" : "dato de un año antes" : PREVIO[s.frecuencia];
+  return { ...s, modo, datosT, unidadT: `${relativa(s) ? "variación en %" : unidadDiferencia(s)} frente al ${frente}`.replace("al semana", "a la semana") };
 }
-export function unidadDiferencia(s) {
-  if (s.tipo !== "tasa") return `diferencia en ${s.unidad}`;
-  return /básicos/.test(s.unidad) ? "diferencia en puntos básicos" : "diferencia en puntos porcentuales";
+export const unidadDiferencia = (s) => `diferencia en ${s.dif || s.unidad}`;
+/** Cambio entre dos observaciones: en % para niveles e índices, en unidades para tasas y saldos. */
+export function cambio(s, actual, anterior) {
+  if (actual === null || anterior === null || anterior === undefined) return null;
+  if (!relativa(s)) return { valor: actual - anterior, unidad: s.dif };
+  return anterior > 0 ? { valor: (actual / anterior - 1) * 100, unidad: "%" } : null;
+}
+/** Último dato con sus dos comparaciones: periodo anterior y mismo periodo del año anterior. */
+export function resumen(s) {
+  const u = ultimo(s.datos);
+  if (!u) return null;
+  const indice = posiciones(s), comparaciones = [];
+  for (const anual of s.frecuencia === "A" ? [false] : admite.var_previa(s) ? [false, true] : [true]) {
+    const a = s.datos[anterior(s, indice, u.i, anual)];
+    if (a && a[1] !== null) comparaciones.push({ periodo: a[0], anual, ...cambio(s, u.valor, a[1]) });
+  }
+  return { ...u, comparaciones: comparaciones.filter((c) => c.valor !== undefined) };
 }
 export const etiquetaPrevio = (f) => PREVIO[f];
 

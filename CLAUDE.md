@@ -7,6 +7,7 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 - Descarga y validación en Python; actualización diaria con GitHub Actions; sitio estático para GitHub Pages, sin compilación ni dependencias externas en el navegador.
 - Diseño editorial y sobrio, con color, tipografía sans-serif, etiquetas directas, modo claro y oscuro, y pensado también para celular.
 - Solo datos y notas metodológicas. Sin comentarios interpretativos.
+- Todo gráfico tiene filtro de tiempo. El mapa de calor muestra la variación de la suma móvil de 12 meses, solo con flujos mensuales e índices de volumen.
 - El índice semanal de actividad queda para una segunda fase.
 
 ## Reglas de datos
@@ -25,6 +26,7 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 - Verificar el signo de toda comparación. El cambio de una tasa se expresa en puntos porcentuales; el de un saldo que puede ser negativo, en unidades y no en porcentaje.
 - Los colores de variación indican dirección, no si el cambio es bueno o malo.
 - Español con tildes correctas, sin rayas largas, y cada sigla definida en su primer uso en cada página.
+- Las series con valores de 1.000 o más se muestran sin decimales (`dec`, calculado en `descarga/actualizar.py`). Las descargas llevan el valor completo.
 - Un solo eje vertical por gráfico. Series de unidades distintas se comparan con índice base 100, variación o paneles separados.
 
 ## Requiere confirmación del autor

@@ -1,0 +1,190 @@
+"""Pruebas de lectura de cada fuente con muestras mínimas y ficticias, sin conexión."""
+import base64
+from datetime import date, datetime
+
+import pytest
+from openpyxl import Workbook
+
+from descarga import bcedata, calendario, imaec, indicadores, inec, semanal, sri
+from descarga.actualizar import atraso, decimales, es_flujo
+from descarga.red import ErrorDeFuente
+
+
+def fila(numero, etiqueta, valores):
+    return {"tipo": "Series", "token": base64.b64encode(f"{numero}:firma".encode()).decode(), "label": etiqueta, "ruta": "", "values": valores}
+
+
+# BCEData
+@pytest.mark.parametrize("columna,frecuencia,esperado", [
+    ("Nov 2026", "M", "2026-11"), ("Sep 2026", "M", "2026-09"), ("2026-II", "T", "2026-T2"), ("2026-IV", "T", "2026-T4"), (2025, "A", "2025"),
+    ("Nov 2026 (19 al 25)", "S", "2026-11-25"), ("Mar 2022 (31 mar al 06 abr)", "S", "2022-04-06"), ("Dic 2022 (29 dic al 04 ene 2023)", "S", "2023-01-04")])
+def test_bcedata_periodo(columna, frecuencia, esperado):
+    assert bcedata.periodo(columna, frecuencia) == esperado
+
+
+def test_bcedata_periodo_desconocido():
+    with pytest.raises(ErrorDeFuente):
+        bcedata.periodo("11/2026", "M")
+
+
+def test_bcedata_ordena_y_no_rellena():
+    grid = {"columns": ["Mar 2026", "Ene 2026", "Feb 2026", "Abr 2026"],
+            "rows": [{"tipo": "Titulo", "label": "x"}, fila(805, " Reservas  totales ", {"Mar 2026": "3.5", "Ene 2026": 1, "Feb 2026": None})]}
+    s = bcedata.interpretar(grid, "M")[805]
+    assert s["etiqueta"] == "Reservas totales"
+    assert s["datos"] == [["2026-01", 1], ["2026-02", None], ["2026-03", 3.5]]
+
+
+def test_bcedata_columnas_anuales_numericas():
+    assert bcedata.interpretar({"columns": [2024, 2025], "rows": [fila(1, "a", {"2024": 1.0, "2025": 2.0})]}, "A")[1]["datos"][-1] == ["2025", 2.0]
+
+
+@pytest.mark.parametrize("grid", [{}, {"columns": ["Ene 2026"], "rows": [fila(1, "a", {})]}, {"columns": ["Ene 2026"], "rows": [fila(1, "a", {"Ene 2026": "n/d"})]}])
+def test_bcedata_rechaza_formato_nuevo(grid):
+    with pytest.raises(ErrorDeFuente):
+        bcedata.interpretar(grid, "M")
+
+
+# Calendario
+ENCABEZADO = [*calendario.PERMITIDAS, "RESPONSABLE", "CORREO"]
+
+
+def csv_calendario(**cambios):
+    base = {"NOMBRE DE LA PUBLICACIÓN": "Reporte", "PERIODICIDAD": "Mensual", "PERÍODO DE REFERENCIA": "octubre de 2026", "FECHA": "5/12/2026",
+            "Enlace": "https://ejemplo.ec", "RESPONSABLE": "Persona Ficticia", "CORREO": "persona@ejemplo.ec", **cambios}
+    linea = ";".join(base.get(c, "") for c in ENCABEZADO)
+    return "\ufeff" + ";".join(ENCABEZADO) + "\n" + "\n".join([linea] * 60)
+
+
+def test_calendario_no_expone_personas():
+    e = calendario.interpretar(csv_calendario())
+    assert e[0] == {"nombre": "Reporte", "tipo": "", "periodicidad": "Mensual", "referencia": "octubre de 2026", "categoria": "",
+                    "enlace": "https://ejemplo.ec", "fecha": "2026-12-05", "periodo": "2026-10"}
+    assert "Ficticia" not in str(e) and "@" not in str(e)
+    with pytest.raises(ErrorDeFuente):
+        calendario.interpretar(csv_calendario(**{"PERIODICIDAD": "persona@ejemplo.ec"}))
+
+
+@pytest.mark.parametrize("texto,esperado", [("III Trimestre 2026", "2026-T3"), ("2026.III Trimestre", "2026-T3"), ("noviembre de 2026", "2026-11"),
+                                            ("última información disponible", None), ("semana anterior", "2026-12-18")])
+def test_calendario_referencia(texto, esperado):
+    assert calendario.periodo_referencia(texto, "18/12/2026") == esperado
+
+
+# INEC trimestral
+def test_inec_trimestral():
+    import io
+    libro = Workbook()
+    h = libro.active
+    h.title = "2. Tasas"
+    h.append(["Trimestre", "Indicadores", "Nacional", "Área"]), h.append([None, None, *[d.capitalize() for d in inec.DOMINIOS]])
+    for t in (" IV - 2025", " I - 2026"):
+        for k in ("Empleo Adecuado/Pleno (%)", "Desempleo (%)", "Subempleo (%)", "Empleo Bruto (%)"):
+            h.append([t, k, *range(1, 9)])
+    b = io.BytesIO()
+    libro.save(b)
+    r = inec.interpretar_trimestral(b.getvalue())
+    assert r["adecuado-quito"] == [["2025-T4", 4.0], ["2026-T1", 4.0]] and len(r) == 24
+    h["A3"] = "2025 IV"
+    b = io.BytesIO()
+    libro.save(b)
+    with pytest.raises(ErrorDeFuente):
+        inec.interpretar_trimestral(b.getvalue())
+
+
+# SRI
+def test_sri_vehiculos_cuenta_codigos_distintos():
+    lineas = ["CODIGO DE VEHICULO;CLASE;TIPO COMBUSTIBLE;FECHA PROCESO (DD/MM/AA)", "1;AUTOMOVIL;GASOLINA;5/2/2026", "1;AUTOMOVIL;GASOLINA;28/01/2026",
+              "2;JEEP;ELECTRICO;01/02/2026", "3;MOTOCICLETA;GASOLINA;01/02/2026"]
+    c = sri.agregar_vehiculos(lineas)
+    assert c["autos"] == {"2026-01": 1, "2026-02": 1} and c["electricos"] == {"2026-02": 1} and c["motos"] == {"2026-02": 1}
+
+
+def test_sri_recaudacion():
+    lineas = ["ANIO|MES|GRUPO_IMPUESTO|VALOR_RECAUDADO"] + [f"2026|01 ENERO|{g}|10,5" for g in sri.GRUPOS] + ["2026|01 ENERO|OTRO|1"]
+    r = sri.agregar_recaudacion(lineas)
+    assert r["total"] == {"2026-01": 43.0} and r["iva"] == {"2026-01": 10.5}
+    with pytest.raises(ErrorDeFuente):
+        sri.agregar_recaudacion(["ANIO|MES|GRUPO_IMPUESTO|VALOR_RECAUDADO", "2026|01|OTRO|1.000,5"])
+
+
+# Reporte Monetario Semanal
+def test_semanal_corrige_anio_mal_escrito():
+    libro = Workbook()
+    h = libro.active
+    h.title = "IMS5"
+    fechas = [datetime(2026, 1, 2 + i) for i in range(25)] + [datetime(2025, 2, 6), datetime(2026, 2, 13)]
+    h.append([None, 2026]), h.append([None, *fechas]), h.append(["TOTAL RESERVAS INTERNACIONALES", *range(1, 28)])
+    r = semanal.reservas(libro)
+    assert r[-2:] == [["2026-02-06", 26.0], ["2026-02-13", 27.0]]
+
+
+def test_semanal_matriz_separa_meses_y_semanas():
+    libro = Workbook()
+    h = libro.active
+    h.title = "IMS2"
+    meses = "Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic".split()
+    h.append([None, "2025", *[None] * 11, 2026]), h.append([None, *meses, "Ene", datetime(2026, 2, 6)])
+    h.append(["1. Posición neta en divisas (1.1+1.2)", *range(1, 15)]), h.append(["2. Oro ", *range(11, 24), "n.d."])
+    m = semanal.matriz(libro, "IMS2")
+    assert m["divisas"]["2025-12"] == 12 and m["divisas"]["2026-01"] == 13 and m["divisas"]["2026-02-06"] == 14
+    assert "2026-02-06" not in m["oro"]  # "n.d." no es un dato
+    h["A4"] = "Otra cosa"
+    with pytest.raises(ErrorDeFuente):
+        semanal.matriz(libro, "IMS2")
+
+
+# Indicadores diarios
+def test_indicadores_diarios():
+    f = lambda fecha, v, m="Puntos Básicos": {"Indicador": "Riesgo País", "Fecha": fecha, "Valor": v, "Medida": m}
+    s = [dict(id="rp", indicador="Riesgo País", medida="Puntos Básicos", habiles=True)]
+    datos = {"vista": [f("2026-12-21", 540.8), f("2026-12-18", 549.2), f("2026-12-19", 549.2), f("2026-12-20", 549.2), {"Indicador": "Oro", "Fecha": "2026-12-18", "Valor": 1, "Medida": "USD"}]}
+    assert indicadores.interpretar(datos, s, "D")["rp"] == [["2026-12-18", 549.2], ["2026-12-21", 540.8]]
+    for malo in ({"vista": [f("2026-12-21", 5.4, "Porcentaje")]}, {"vista": [f("2026-12-21", 1), f("2026-12-21", 2)]}, {"vista": []}, {}):
+        with pytest.raises(ErrorDeFuente):
+            indicadores.interpretar(malo, s, "D")
+    t = [dict(id="q", indicador="PIB", medida="Porcentaje")]
+    assert indicadores.interpretar({"v": [{"Indicador": "PIB", "Fecha": "2026-04-01", "Valor": "  2.1", "Medida": "Porcentaje"}]}, t, "T")["q"] == [["2026-T2", 2.1]]
+
+
+def test_imaec():
+    import io
+    libro = Workbook()
+    for hoja, (_, columnas) in imaec.HOJAS.items():
+        h = libro.create_sheet(hoja)
+        h.append(["Banco Central del Ecuador"]), h.append(["Fecha", *columnas]), h.append(["2026.ene", *range(1, len(columnas) + 1)]), h.append(["Nota: texto"])
+    b = io.BytesIO()
+    libro.save(b)
+    r = imaec.interpretar(b.getvalue())
+    assert r["total"] == [["2026-01", 7.0]] and r["agricultura-variacion"] == [["2026-01", 1.0]]
+
+
+@pytest.mark.parametrize("fecha,mes", [("5/2/2026", "2026-02"), ("28/12/2018 21:50", "2018-12"), ("27-Nov-20", "2020-11"), ("2-dic-21", "2021-12")])
+def test_sri_fechas(fecha, mes):
+    assert sri._mes(fecha) == mes
+
+
+def test_sri_fecha_invalida():
+    with pytest.raises(ErrorDeFuente):
+        sri._mes("12/28/2018")
+
+
+def test_decimales_y_flujos():
+    s = lambda id_, v, u="millones de USD", **k: {"id": id_, "unidad": u, "frecuencia": "M", "tipo": "nivel", "datos": [["2026-10", v], ["2026-11", None]], **k}
+    assert decimales(s("reservas", 10565.87)) == 0 and decimales(s("exp-cacao", 378.3)) == 1 and decimales(s("crudo-oriente", 90.84, "USD por barril")) == 2
+    assert decimales(s("riesgo-pais-diario", 545.75, "puntos básicos")) == 0
+    assert not es_flujo(s("dep-desembolsos", 1, "millones de USD, acumulado desde enero"))  # sumar acumulados contaría dos veces
+    assert es_flujo(s("exp-cacao", 1)) and not es_flujo(s("reservas-oro", 1)) and not es_flujo(s("credito-bancos", 1))
+
+
+# Aviso de atraso
+EVENTOS = [{"nombre": "Reporte", "fecha": "2026-12-10", "periodo": "2026-11"}, {"nombre": "Reporte", "fecha": "2026-12-23", "periodo": "2026-12"}]
+
+
+@pytest.mark.parametrize("ultimo,publicacion,esperado", [
+    ("2026-11", "Reporte", None),  # al día: lo de diciembre sigue dentro de los 4 días de gracia
+    ("2026-10", "Reporte", {"periodo": "2026-11", "fecha": "2026-12-10", "criterio": "calendario"}),
+    ("2026-10", None, None),
+    ("2026-09", None, {"periodo": "2026-10", "fecha": "2026-12-15", "criterio": "rezago"})])
+def test_atraso(ultimo, publicacion, esperado):
+    assert atraso(ultimo, "M", date(2026, 12, 24), EVENTOS, publicacion, 45) == esperado

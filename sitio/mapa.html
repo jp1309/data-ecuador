@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mapa de calor | Data Ecuador</title>
+  <meta name="description" content="Variación de la suma móvil de 12 meses de series mensuales de la economía ecuatoriana.">
+  <meta property="og:title" content="Mapa de calor | Data Ecuador">
+  <meta property="og:description" content="Variación de la suma móvil de 12 meses de series mensuales de la economía ecuatoriana.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/mapa.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="mapa.html" aria-current="page">Mapa de calor</a>
+        <a href="explorador.html">Explorador</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="metodologia.html">Metodología</a>
+      </nav>
+    </div>
+  </header>
+  <div class="apertura">
+    <div class="ancho">
+      <div>
+        <h1>Mapa de calor</h1>
+        <p>Cada celda compara la suma de los últimos 12 meses con la de los 12 meses previos. Azul: aumento. Naranja: disminución.</p>
+      </div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <div class="ancho">
+      <div class="controles">
+        <div class="segmento" id="medida" role="group" aria-label="Medida">
+          <button type="button" value="var_suma12" aria-pressed="true">Suma de 12 meses</button>
+          <button type="button" value="var_anual" aria-pressed="false">Mismo mes del año anterior</button>
+        </div>
+        <div id="rango"></div>
+        <div><label class="oculto" for="grupo">Grupo</label><select class="campo" id="grupo"><option value="">Todos los grupos</option></select></div>
+      </div>
+      <p class="unidad" id="resumen" aria-live="polite"></p>
+      <ul class="escala" id="leyenda" aria-label="Escala de color, variación en %"></ul>
+      <div class="tabla libre" id="mapa" tabindex="0" role="region" aria-label="Mapa de calor"><p class="vacio">Cargando datos…</p></div>
+      <div class="descargas"><button class="boton" type="button" id="xlsx">Descargar Excel con fórmulas</button></div>
+      <section class="bajo-mapa">
+        <figure class="panel">
+          <h2>Porcentaje de series con variación positiva</h2>
+          <p class="unidad">Series del mapa con dato en cada mes. No pondera por tamaño.</p>
+          <div class="grafico" id="difusion"></div>
+        </figure>
+        <div class="texto">
+          <h2>Cómo leerlo</h2>
+          <ul>
+            <li>La suma de 12 meses elimina la estacionalidad: siempre contiene los mismos meses del año.</li>
+            <li>Los montos en dólares de los Estados Unidos (USD) son nominales. Un cambio puede venir del precio, de la cantidad o de ambos. El grupo de volumen de comercio exterior separa la cantidad.</li>
+            <li>El Indicador Mensual de Actividad Económica del Ecuador (IMAEc) y sus actividades son índices de volumen, sin efecto de precios. Para un índice, la variación de la suma equivale a la del promedio de 12 meses.</li>
+            <li>El color indica dirección, no si el cambio es favorable. Un aumento de importaciones, por ejemplo, admite más de una lectura.</li>
+            <li>No se incluyen saldos a una fecha, como reservas, crédito total o deuda, porque sumarlos no tiene sentido.</li>
+            <li>Las celdas vacías corresponden a meses que la fuente no ha publicado o sin 24 meses de historia.</li>
+          </ul>
+          <p class="unidad" id="actualizado" style="margin-top:.8rem"></p>
+        </div>
+      </section>
+    </div>
+    <div class="globo" id="detalle" role="status" hidden></div>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name: Pruebas
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      - run: pip install -r requirements.txt
+      - run: npm test
+      # Sin LibreOffice en el servidor, la prueba de Excel comprueba la estructura y omite el recálculo.
+      - run: python -m pytest -q -m "not control"

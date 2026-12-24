@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Ecuador: estadísticas económicas de Ecuador</title>
+  <meta name="description" content="Las estadísticas económicas más recientes de Ecuador, con fuente, periodo y fecha de actualización.">
+  <meta property="og:title" content="Data Ecuador: estadísticas económicas de Ecuador">
+  <meta property="og:description" content="Las estadísticas económicas más recientes de Ecuador, con fuente, periodo y fecha de actualización.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/portada.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <div class="busqueda" role="search">
+        <label class="oculto" for="buscar">Buscar una serie</label>
+        <input id="buscar" type="search" placeholder="Buscar: riesgo país, camarón, crédito" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+        <ul id="sugerencias" role="listbox" aria-label="Series" hidden></ul>
+      </div>
+      <button class="tema" type="button">Modo oscuro</button>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html" aria-current="page">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="mapa.html">Mapa de calor</a>
+        <a href="explorador.html">Explorador</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="metodologia.html">Metodología</a>
+      </nav>
+    </div>
+  </header>
+  <div class="apertura">
+    <div class="ancho">
+      <div>
+        <h1>Ecuador hoy</h1>
+        <p>Diez indicadores económicos con el último dato publicado por las fuentes oficiales. USD: dólares de los Estados Unidos.</p>
+      </div>
+      <div class="pulso" id="pulso"></div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <section class="cinta" aria-label="Datos diarios"><ul class="ancho" id="cinta"></ul></section>
+    <div class="ancho controles"><div id="rango"></div></div>
+    <section class="ancho indicadores" id="indicadores" aria-label="Indicadores principales"><p class="vacio">Cargando datos…</p></section>
+    <section class="seccion">
+      <div class="ancho">
+        <h2>Mi lista</h2>
+        <div id="mi-lista"></div>
+      </div>
+    </section>
+    <section class="seccion tono">
+      <div class="ancho">
+        <h2>Ocho sectores</h2>
+        <ul class="lista-sectores" id="sectores"></ul>
+      </div>
+    </section>
+    <section class="seccion">
+      <div class="ancho">
+        <h2>Tableros especializados</h2>
+        <ul class="tableros">
+          <li><a href="https://jp1309.github.io/celec">Energía</a><p>Tablero energético de la Corporación Eléctrica del Ecuador (CELEC).</p></li>
+          <li><a href="https://jp1309.github.io/el-nino-dashboard/">El Niño</a><p>Temperatura del Pacífico tropical y condiciones asociadas con El Niño.</p></li>
+          <li><a href="https://jp1309-macro-dashboard.streamlit.app">Macroeconomía</a><p>Tablero macroeconómico.</p></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>
