@@ -1,6 +1,6 @@
 # Data Ecuador
 
-Portal con las estadísticas económicas más recientes de Ecuador: portada con diez indicadores, ocho sectores, explorador de series, calendario de publicaciones y metodología. Proyecto personal e independiente.
+Portal con las estadísticas económicas más recientes de Ecuador: portada con datos diarios y diez indicadores, ocho sectores, ficha por serie, mapa de calor, explorador, calendario de publicaciones y metodología. Proyecto personal e independiente.
 
 ## Ver el sitio en su computadora
 
@@ -20,7 +20,7 @@ pip install -r requirements.txt
 python3 -m descarga.actualizar
 ```
 
-Para una sola fuente, agregue su nombre: `bcedata`, `inec`, `semanal`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
+Para una sola fuente, agregue su nombre: `bcedata`, `semanal`, `indicadores`, `imaec`, `inec`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
 
 ## Pruebas
 

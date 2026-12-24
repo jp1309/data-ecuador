@@ -4,15 +4,34 @@ Estado comprobado el 23 de diciembre de 2026 (hora de Ecuador), desde el entorno
 
 | Fuente | Acceso | Formato | Series | Estado | Lector |
 |---|---|---|---|---|---|
-| BCEData, Banco Central del Ecuador (BCE) | `contenido.bce.fin.ec/wp-json/bcedata/v1` | JSON, sin documentación pública | 178 | Funciona | `descarga/bcedata.py` |
-| Reporte Monetario Semanal, BCE | `contenido.bce.fin.ec/reporte-monetario-semanal-indices/` | Excel | 5 | Funciona, con 5 archivos vacíos en la fuente | `descarga/semanal.py` |
+| BCEData, Banco Central del Ecuador (BCE). Mismos cuadros que el boletín Información Estadística Mensual | `contenido.bce.fin.ec/wp-json/bcedata/v1` | JSON, sin documentación pública | 237 | Funciona | `descarga/bcedata.py` |
+| Reporte Monetario Semanal, BCE. Datos del Boletín Monetario Semanal | `contenido.bce.fin.ec/reporte-monetario-semanal-indices/` | Excel | 21 | Funciona, con 5 archivos vacíos en la fuente | `descarga/semanal.py` |
+| Series de datos de la portada, BCE. Datos diarios, PIB interanual y pagos | `contenido.bce.fin.ec/wp-content/uploads/ESTADISTICAS-ECONOMICAS/indicadores/` | JSON | 15 | Funciona | `descarga/indicadores.py` |
+| Indicador Mensual de Actividad Económica del Ecuador (IMAEc), BCE | `contenido.bce.fin.ec/imaec-cuadros-de-resultados/` | Excel | 17 | Funciona | `descarga/imaec.py` |
 | Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC) | `www.ecuadorencifras.gob.ec` | Excel, un enlace nuevo por mes | 35 | Funciona | `descarga/inec.py` |
-| Recaudación y vehículos, Servicio de Rentas Internas (SRI) | `descargas.sri.gob.ec` | CSV, más de 80 MB en total | 9 | Funciona | `descarga/sri.py` |
+| Recaudación y vehículos desde 2018, Servicio de Rentas Internas (SRI) | `descargas.sri.gob.ec` | CSV, alrededor de 100 MB por archivo | 9 | Funciona | `descarga/sri.py` |
 | Calendario de publicaciones, BCE | `contenido.bce.fin.ec` | CSV separado por punto y coma | No aplica | Funciona, hasta el 31 de diciembre de 2026 | `descarga/calendario.py` |
 
-ENEMDU: Encuesta Nacional de Empleo, Desempleo y Subempleo.
+ENEMDU: Encuesta Nacional de Empleo, Desempleo y Subempleo. Las captaciones y el crédito por entidad se toman del Reporte Monetario Semanal porque llega dos meses más allá que BCEData; en los meses comunes los valores coinciden.
 
-El total del portal es 227 series. El crédito al sector privado mensual se toma del Reporte Monetario Semanal porque llega dos meses más allá que BCEData; en los meses comunes los valores coinciden.
+## Auditoría de cobertura
+
+El boletín mensual tiene 81 cuadros. El portal usa 29 desde BCEData y cubre otros 3 con una fuente más reciente (captaciones, crédito y mercado laboral).
+
+| Tema | Situación anterior | Situación actual |
+|---|---|---|
+| Riesgo país | Solo mensual | Diario desde 2007. El último dato de cada mes coincide con la serie mensual del BCE |
+| Balanza de pagos trimestral | 7 series | 25 series, más 5 de la posición de inversión internacional, desde el primer trimestre de 2016 |
+| Inflación | 18 series | Se mantienen, y se agregan precios al productor y tipo de cambio real |
+| Cemento | Producción, despachos e inventarios | Se agregan los despachos por segmento. La fuente empieza en enero de 2023 |
+| Actividad mensual | No había | IMAEc total y por actividad desde 2018 |
+| Producto interno bruto (PIB) | Trimestral frente al trimestre anterior y anual | Se agrega la variación interanual trimestral |
+| Petróleo | Mensual | Se agregan la producción y el precio del West Texas Intermediate (WTI) por día |
+| Crédito y captaciones por entidad | Hasta septiembre de 2026 | Hasta noviembre de 2026, con dato semanal, y crédito nuevo por segmento |
+| Comercio exterior | Producto y uso | Se agregan los principales países y los productos mineros |
+| Recaudación y vehículos | Desde 2024 | Desde 2018 |
+
+Cuadros del boletín que quedan por incorporar, en orden sugerido: tasas de interés por segmento (1.10.2a), situación financiera del Estado en base caja (2.4 a 2.4.3), índices de volumen de comercio exterior (3.5.1 a 3.5.3), importación de derivados (4.1.4), encaje legal (1.11.1), deuda externa privada (3.3.2), salarios (4.2.2 y 4.2.3) y gobiernos locales, seguridad social y empresas públicas (2.2.3 a 2.2.5). Las previsiones del BCE (4.4) no se incluyen porque el portal publica datos observados.
 
 ## Cuadros de BCEData
 
@@ -35,8 +54,15 @@ El total del portal es 227 series. El crédito al sector privado mensual se toma
 | 4 | 3.3.1 Deuda externa pública | Mensual | Octubre de 2026 |
 | 35 | 1.1.1 Oferta monetaria y liquidez | Mensual | Noviembre de 2026 |
 | 36 | 1.2.1 Reservas internacionales | Mensual | Noviembre de 2026 |
-| 47 | 1.8 Captaciones del sistema financiero | Mensual | Septiembre de 2026 |
-| 48 | 1.9 Crédito al sector privado | Mensual | Septiembre de 2026 |
+| 53 | 1.10.3a Monto de operaciones activas por segmento | Mensual | Noviembre de 2026 |
+| 21 | 2.5 Deuda pública interna | Mensual | Septiembre de 2026 |
+| 3 | 3.2.2 Posición de inversión internacional | Trimestral | T2 2026 |
+| 58 | 3.1.2 Exportaciones por grupos de productos | Mensual | Octubre de 2026 |
+| 80 | 3.1.4 Exportaciones por país | Mensual | Octubre de 2026 |
+| 87 | 3.1.8 Importaciones por país | Mensual | Octubre de 2026 |
+| 6 | 3.4.1 Tipo de cambio real | Mensual | Noviembre de 2026 |
+| 66 | 4.2.4a Precios al productor | Mensual | Noviembre de 2026 |
+| 82 | 4.5.1 Índice de confianza del consumidor | Mensual | Mayo de 2026 |
 | 49 | 1.10.1 Tasas de interés referenciales | Mensual | Diciembre de 2026 |
 | 8 | 3.4.3 Riesgo país y tasas internacionales | Mensual | Noviembre de 2026 |
 
@@ -60,7 +86,10 @@ Entregados por el autor y consultados el 23 de diciembre de 2026. El BCE puede r
 - **Encabezados cambiantes.** Los archivos del SRI cambian de codificación, tildes y formato de fecha de un año a otro.
 - **Calendario.** Incluye nombres y correos de funcionarios. Se lee una lista cerrada de columnas y la descarga falla si aparece un correo en ellas.
 - **Subsidios a los combustibles.** La fuente registra cero en todos los meses anteriores a enero de 2018.
-- **Riesgo país.** Solo hay valores mensuales. No se encontró una fuente oficial diaria.
+- **Riesgo país.** El BCE informa que J.P. Morgan cambió la metodología desde septiembre de 2026 y que la serie incorpora el recálculo histórico.
+- **Fines de semana.** Las series financieras diarias repiten el viernes en sábados y domingos. Se omiten esos dos días.
+- **Confianza del consumidor.** Los archivos de datos se detienen en mayo de 2026, aunque el calendario prevé publicaciones posteriores. El portal las marca como atrasadas.
+- **Formatos antiguos del SRI.** De 2018 a 2023 cambian el nombre de una columna y el formato de fecha. El encabezado de 2018 y 2019 dice mes, día y año, pero los datos vienen con el día primero.
 
 ## Dominios
 
