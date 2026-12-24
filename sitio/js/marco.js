@@ -1,7 +1,7 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
 import { comparacion, html, redibujar, temporal } from "./grafico.js";
-import { FRECUENCIAS, conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
-import { recortar } from "./tiempo.js";
+import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
+import { extremos, recortar } from "./ventana.js";
 
 const memoria = new Map();
 export function datos(ruta) {
@@ -71,77 +71,86 @@ export function tabla(series, puntos) {
 // Si una nota solo amplía a otra, se muestra la más completa.
 const notas = (series) => [...new Set(series.map((s) => s.nota).filter(Boolean))].filter((n, _, t) => !t.some((o) => o !== n && o.startsWith(n)));
 export function pieFuente(series) {
-  const fuentes = [...new Set(series.map((s) => s.fuente))], u = series.map((s) => ultimo(s.datos ?? s.ultimos)).filter(Boolean);
-  const reciente = u.sort((a, b) => fechaFin(b.periodo) - fechaFin(a.periodo))[0], act = series.map((s) => s.actualizado).sort().at(-1);
-  const atrasada = series.find((s) => s.atraso);
-  return html("p", { clase: "pie" }, "Fuente: ", fuentes.join("; "), ". Último dato: ", html("strong", {}, nombrePeriodo(reciente.periodo)), ". Actualizado: ", fecha(act), ". ", atrasada ? avisoAtraso(atrasada) : "", ...notas(series).map((n) => html("span", { clase: "nota" }, n)));
+  const act = series.map((s) => s.actualizado).sort().at(-1), atrasada = series.find((s) => s.atraso);
+  return html("p", { clase: "pie" }, "Fuente: ", [...new Set(series.map((s) => s.fuente))].join("; "), ". Actualizado: ", fecha(act), ". ", atrasada ? avisoAtraso(atrasada) : "", ...notas(series).map((n) => html("span", { clase: "nota" }, n)));
 }
 
-/** Tabla de los últimos ocho periodos, con la jerarquía del cuadro oficial. */
-function cuadro(series, niveles) {
-  const periodos = [...new Set(series.flatMap((s) => s.datos.slice(-8).map((d) => d[0])))].sort().slice(-8), mapas = series.map((s) => new Map(s.datos));
-  return html("div", { clase: "tabla libre", tabindex: 0 }, html("table", { clase: "cuadro" }, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, series[0].unidad.replace(/^./, (x) => x.toUpperCase())), ...periodos.map((p) => html("th", { scope: "col", clase: "num" }, nombrePeriodo(p))))),
+const CADA = { D: "diario", S: "semanal", M: "mensual", T: "trimestral", A: "anual" };
+const hasta = (p) => (p.length === 7 && !p.includes("T") || p.length === 4 ? "hasta " : "hasta el ") + nombrePeriodo(p, true);
+/** Subtítulo común de todo gráfico: "Dato mensual hasta octubre de 2026. En pantalla: nov 2021 a oct 2026." */
+export function vigencia(series, visibles = []) {
+  const fin = series.map((s) => [s, ultimo(s.datos ?? s.ultimos)?.periodo]).filter((x) => x[1]), nuevo = fin.map((x) => x[1]).sort((a, b) => fechaFin(b) - fechaFin(a))[0];
+  if (!nuevo) return html("p", { clase: "vigencia" }, "Sin datos.");
+  const otras = fin.filter((x) => x[1] !== nuevo), grupos = [...new Set(otras.map((x) => x[1]))].map((p) => `${otras.filter((x) => x[1] === p).map((x) => x[0].corto).slice(0, 3).join(", ")}: ${hasta(p)}`);
+  return html("p", { clase: "vigencia" }, `Dato ${CADA[fin.find((x) => x[1] === nuevo)[0].frecuencia]} `, html("strong", {}, hasta(nuevo)), grupos.length ? ` (${grupos.join("; ")})` : "", ".", visibles.length ? ` En pantalla: ${visibles.map((p) => nombrePeriodo(p)).join(" a ")}.` : "");
+}
+const muestra = (c, clase = "") => html("i", { style: `background:${c}`, clase });
+
+/** Balanza de pagos: tabla de los trimestres elegidos, con la jerarquía del cuadro oficial. */
+function cuadro(series, puntos, niveles) {
+  const periodos = [...new Set(puntos.flat().map((d) => d[0]))].sort(), mapas = series.map((s) => new Map(s.datos));
+  const nodo = html("div", { clase: "tabla libre", tabindex: 0 }, html("table", { clase: "cuadro" }, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, "Cuenta"), ...periodos.map((p) => html("th", { scope: "col", clase: "num" }, nombrePeriodo(p))))),
     html("tbody", {}, ...series.map((s, i) => html("tr", { clase: `nivel-${niveles?.[i] ?? 0}` }, html("th", { scope: "row" }, html("a", { href: fichaUrl(s.id) }, s.corto)), ...periodos.map((p) => html("td", { clase: "num" }, mapas[i].get(p) == null ? "" : numero(mapas[i].get(p), 0))))))));
+  queueMicrotask(() => (nodo.scrollLeft = 1e6));
+  return nodo;
 }
 
-/** Figura completa de un panel de sector. Devuelve { nodo, periodo(rango) }. */
-export async function figura(panel, sector) {
-  const catalogo = (await datos("catalogo.json")).series, ids = panel.series.filter((id) => catalogo.some((s) => s.id === id));
-  const fichas = ids.map((id) => catalogo.find((s) => s.id === id));
-  const caja = html("div", { clase: "grafico" }), cuerpo = html("figure", { clase: "panel" }), lugarTabla = html("div");
-  if (!fichas.length) { cuerpo.append(html("h3", {}, panel.titulo), html("p", { clase: "vacio" }, "La fuente no entregó este dato todavía.")); return { nodo: cuerpo, periodo() {} }; }
-  const archivo = panel.titulo.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim().replaceAll(" ", "-").slice(0, 60);
-  const bajar = (f) => async (ev) => {
-    const b = ev.currentTarget; b.disabled = true;
-    try { await descargar(f, await Promise.all(ids.map(serie)), archivo); } finally { b.disabled = false; }
-  };
-  const sub = html("p", { clase: "unidad" }), botonTabla = html("button", { type: "button", "aria-expanded": "false" }, "Ver tabla");
-  let actual;
-  botonTabla.addEventListener("click", () => {
-    const abrir = botonTabla.getAttribute("aria-expanded") === "false";
-    botonTabla.setAttribute("aria-expanded", String(abrir)); botonTabla.textContent = abrir ? "Ocultar tabla" : "Ver tabla";
-    lugarTabla.replaceChildren(...(abrir ? [actual()] : []));
-  });
-  const acciones = html("div", { clase: "acciones" }, botonTabla, html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
-    html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador"));
-  let periodo;
+/**
+ * Panel de sector. Se dibuja al acercarse a la pantalla y siempre con la misma estructura:
+ * título, unidad, vigencia, clave, gráfico, fuente y acciones. Devuelve { nodo, periodo(rango, T) }.
+ */
+export function figura(panel, sector, catalogo) {
+  const fichas = panel.series.map((id) => catalogo.find((s) => s.id === id)).filter(Boolean), ids = fichas.map((f) => f.id);
+  const vacio = (x) => html("p", { clase: "vacio" }, x), titulo = html("h3", {}, ids.length === 1 ? html("a", { href: fichaUrl(ids[0]) }, panel.titulo) : panel.titulo);
+  const partes = { unidad: html("p", { clase: "unidad" }, fichas.length ? `${inicial(fichas[0].unidad)}.` : ""), vigencia: fichas.length ? vigencia(fichas) : html("p"), clave: html("ul", { clase: "leyenda" }), caja: html("div", { clase: "grafico" }, fichas.length ? "" : vacio("La fuente no entregó este dato todavía.")), pie: fichas.length ? pieFuente(fichas) : html("p"), final: html("div") };
+  const cuerpo = html("figure", { clase: `panel${panel.forma === "tabla" || panel.forma === "comparacion" && ids.length > 12 ? " ancha" : ""}` }, titulo, ...Object.values(partes));
+  if (!fichas.length) return { nodo: cuerpo, periodo() {} };
 
-  const titulo = html("h3", {}, ids.length === 1 ? html("a", { href: fichaUrl(ids[0]) }, panel.titulo) : panel.titulo);
-  if (panel.forma === "tabla") {
-    const series = await Promise.all(ids.map(serie));
-    botonTabla.remove(); cuerpo.classList.add("ancha");
-    acciones.lastChild.remove();
-    cuerpo.append(titulo, cuadro(series, panel.niveles), pieFuente(series), acciones);
-    return { nodo: cuerpo, periodo() {} };
+  const archivo = panel.titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+  const bajar = (f) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await descargar(f, await Promise.all(ids.map(serie)), archivo); } finally { b.disabled = false; } };
+  const lugarTabla = html("div"), boton = html("button", { type: "button", "aria-expanded": "false" }, "Ver tabla");
+  let series = null, pedido = null, verTabla = () => null;
+  const refrescar = () => lugarTabla.replaceChildren(...(boton.getAttribute("aria-expanded") === "true" ? [verTabla()].filter(Boolean) : []));
+  boton.addEventListener("click", () => { const abrir = boton.getAttribute("aria-expanded") === "false"; boton.setAttribute("aria-expanded", String(abrir)); boton.textContent = abrir ? "Ocultar tabla" : "Ver tabla"; refrescar(); });
+  partes.final.append(html("div", { clase: "acciones" }, panel.forma === "tabla" ? null : boton, html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
+    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador")), lugarTabla);
+
+  const sinDatos = () => { const p = series.map((s) => s.datos.find((d) => d[1] !== null)[0]).sort((a, b) => fechaFin(a) - fechaFin(b))[0]; return vacio(`Sin datos en el periodo elegido. Esta información empieza en ${nombrePeriodo(p)}.`); };
+  const cambiarVigencia = (v) => { const n = vigencia(series, v); partes.vigencia.replaceWith(n); partes.vigencia = n; };
+  function dibujar() {
+    if (!series || !pedido) return;
+    const { rango, T } = pedido, tono = color(sector), colores = series.length > 1 ? PALETA : [tono];
+    if (panel.forma === "comparacion") {
+      const [fin, ini] = extremos(series, rango, T);
+      if (!fin) { cambiarVigencia([]); partes.clave.replaceChildren(); partes.caja.replaceChildren(sinDatos()); return; }
+      const mapas = series.map((s) => new Map(s.datos)), filas = series.map((s, i) => ({ nombre: s.corto, serie: s, valor: mapas[i].get(fin) ?? null, antes: ini ? mapas[i].get(ini) ?? null : null })).filter((f) => f.valor !== null).sort((a, b) => b.valor - a.valor);
+      const ahora = nombrePeriodo(fin, true), entonces = ini && nombrePeriodo(ini, true);
+      cambiarVigencia([]);
+      partes.clave.replaceChildren(html("li", {}, muestra(tono, "barra"), `Barra: ${ahora}`), entonces ? html("li", {}, muestra("var(--tinta)", "marca"), `Marca: ${entonces}`) : "");
+      comparacion(partes.caja, filas, tono, { etiqueta: `${panel.titulo}, ${ahora}${entonces ? ` y ${entonces}` : ""}`, ahora: nombrePeriodo(fin), entonces: ini && nombrePeriodo(ini) });
+      verTabla = () => html("div", { clase: "tabla" }, html("table", {}, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, "Serie"), html("th", { scope: "col", clase: "num" }, nombrePeriodo(fin)), ini ? html("th", { scope: "col", clase: "num" }, nombrePeriodo(ini)) : null)),
+        html("tbody", {}, ...filas.map((f) => html("tr", {}, html("th", { scope: "row" }, f.serie.nombre), html("td", { clase: "num" }, numero(f.valor, decimales(f.serie))), ini ? html("td", { clase: "num" }, f.antes === null ? "" : numero(f.antes, decimales(f.serie))) : null)))));
+    } else {
+      const puntos = series.map((s) => recortar(s, rango, { t: T })), fechas = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
+      cambiarVigencia(fechas.length ? [fechas[0], fechas.at(-1)] : []);
+      if (!fechas.length) { partes.clave.replaceChildren(); partes.caja.replaceChildren(sinDatos()); }
+      else if (panel.forma === "tabla") partes.caja.replaceChildren(cuadro(series, puntos, panel.niveles));
+      else {
+        partes.clave.replaceChildren(...series.map((s, i) => {
+          const u = ultimo(puntos[i]);
+          return html("li", {}, muestra(colores[i]), `${s.corto} `, html("strong", {}, u ? valorTexto(s, u.valor) : "sin dato"));
+        }));
+        temporal(partes.caja, series.map((s, i) => ({ ...s, puntos: puntos[i], color: colores[i] })), { forma: panel.forma, etiqueta: `${panel.titulo}. ${partes.unidad.textContent} ${partes.vigencia.textContent}` });
+      }
+      verTabla = () => tabla(series, puntos);
+    }
+    refrescar();
   }
-  if (panel.forma === "comparacion") {
-    const cuenta = {};
-    fichas.forEach((f) => { const u = ultimo(f.ultimos); if (u) cuenta[u.periodo] = (cuenta[u.periodo] ?? 0) + 1; });
-    const p = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a] || (a < b ? 1 : -1))[0];
-    const filas = fichas.map((f) => ({ nombre: f.corto, serie: f, valor: f.ultimos.find((d) => d[0] === p)?.[1] ?? null })).filter((f) => f.valor !== null).sort((a, b) => b.valor - a.valor);
-    const largo = nombrePeriodo(p, true);
-    sub.textContent = `${inicial(fichas[0].unidad)}. ${inicial(largo)}`;
-    actual = () => html("div", { clase: "tabla" }, html("table", {}, html("thead", {}, html("tr", {}, html("th", {}, "Serie"), html("th", { clase: "num" }, nombrePeriodo(p)))),
-      html("tbody", {}, ...filas.map((f) => html("tr", {}, html("th", { scope: "row" }, f.serie.nombre), html("td", { clase: "num" }, numero(f.valor, decimales(f.serie))))))));
-    cuerpo.append(titulo, sub, caja, pieFuente(filas.map((f) => f.serie)), acciones, lugarTabla);
-    queueMicrotask(() => comparacion(caja, filas, color(sector), { etiqueta: `${panel.titulo}, ${largo}` }));
-    if (filas.length > 14) cuerpo.classList.add("alto");
-    periodo = () => {};
-  } else {
-    const series = await Promise.all(ids.map(serie)), colores = series.length > 1 ? PALETA : [color(sector)];
-    const leyenda = series.length > 1 ? html("ul", { clase: "leyenda breve" }, ...series.map((s, i) => html("li", {}, html("i", { style: `background:${colores[i]}` }), s.corto, " ", html("strong", {}, numero(ultimo(s.datos).valor, decimales(s)))))) : null;
-    cuerpo.append(titulo, sub, ...(leyenda ? [leyenda] : []), caja, pieFuente(series), acciones, lugarTabla);
-    periodo = (rango) => {
-      const t = Math.max(...series.map((s) => fechaFin(ultimo(s.datos).periodo)));
-      const puntos = series.map((s) => recortar(s, rango, { t, datos: panel.desde && rango.clave !== "TODO" ? s.datos.filter((d) => d[0] >= panel.desde) : s.datos })), todos = puntos.flat().filter((d) => d[1] !== null).map((d) => d[0]).sort((a, b) => fechaFin(a) - fechaFin(b));
-      if (!todos.length) { sub.textContent = inicial(series[0].unidad); caja.replaceChildren(html("p", { clase: "vacio" }, "Sin datos en el periodo elegido.")); actual = () => tabla(series, puntos); return; }
-      sub.textContent = `${inicial(series[0].unidad)}. Frecuencia ${FRECUENCIAS[series[0].frecuencia]}, ${nombrePeriodo(todos[0])} a ${nombrePeriodo(todos.at(-1))}`;
-      temporal(caja, series.map((s, i) => ({ ...s, puntos: puntos[i], color: colores[i] })), { forma: panel.forma, etiqueta: `${panel.titulo}. ${sub.textContent}` });
-      actual = () => tabla(series, puntos);
-      if (botonTabla.getAttribute("aria-expanded") === "true") lugarTabla.replaceChildren(actual());
-    };
-  }
-  return { nodo: cuerpo, periodo };
+  const cargar = async () => {
+    try { series = await Promise.all(ids.map(serie)); dibujar(); } catch (e) { console.error(e); partes.caja.replaceChildren(vacio("No se pudo cargar este gráfico.")); }
+  };
+  if (globalThis.IntersectionObserver) { const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); cargar(); } }, { rootMargin: "900px 0px" }); o.observe(cuerpo); } else cargar();
+  return { nodo: cuerpo, periodo: (rango, T) => { pedido = { rango, T }; dibujar(); } };
 }
 
 export function fallo(donde, e) {

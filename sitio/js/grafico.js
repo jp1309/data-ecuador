@@ -91,7 +91,7 @@ export function temporal(caja, series, op = {}) {
   const dibujar = () => {
     const W = Math.floor(caja.clientWidth);
     if (!W) return;
-    const H = op.alto ?? Math.max(210, Math.min(320, Math.round(W * 0.56)));
+    const H = op.alto ?? altura(W);
     const con = series.filter((s) => ultimo(s.puntos));
     if (!con.length) { caja.replaceChildren(html("p", { clase: "vacio" }, "Sin datos en el periodo elegido.")); return; }
     const barras = op.forma === "barras", varias = con.length > 1, etiquetar = varias && con.length <= 5 && W >= 460 && !op.mini;
@@ -194,25 +194,37 @@ export function temporal(caja, series, op = {}) {
   observar(caja, dibujar);
 }
 
-/** Barras horizontales: último valor de cada serie en un mismo periodo. filas: [{ nombre, valor, serie }] */
+/** Alto común de los gráficos de panel, para que todos se vean iguales. */
+export const altura = (W) => (W < 460 ? 230 : 280);
+
+/**
+ * Barras horizontales: valor de cada serie en un periodo, con una marca en el valor del periodo inicial.
+ * filas: [{ nombre, valor, antes, serie }]. op: { etiqueta, ahora, entonces } con los nombres de los dos periodos.
+ */
 export function comparacion(caja, filas, color, op = {}) {
   const dibujar = () => {
     const W = Math.floor(caja.clientWidth);
     if (!W) return;
-    const alto = 26, H = filas.length * alto + 6, nombreA = Math.min(W * 0.42, Math.max(...filas.map((f) => f.nombre.length)) * 7 + 8);
-    const dec = Math.max(...filas.map((f) => Math.abs(f.valor))) >= 1000 ? 0 : Math.max(1, ...filas.map((f) => decimales(f.serie))), textos = filas.map((f) => numero(f.valor, dec)), vA = Math.max(...textos.map((t) => t.length)) * 7.4 + 10;
-    const min = Math.min(0, ...filas.map((f) => f.valor)), max = Math.max(0, ...filas.map((f) => f.valor));
-    const izq = nombreA + (min < 0 ? vA : 4), der = max > 0 ? vA : 4, X = (v) => izq + ((v - min) / (max - min || 1)) * (W - izq - der);
+    const cols = W >= 900 && filas.length > 12 ? 2 : 1, porCol = Math.ceil(filas.length / cols), hueco = 56, ancho = (W - hueco * (cols - 1)) / cols;
+    const paso = Math.max(24, Math.min(58, altura(W) / porCol)), grosor = Math.min(20, paso * 0.6), H = Math.max(altura(W), Math.ceil(porCol * paso) + 4), y0 = (H - porCol * paso) / 2;
+    const nombreA = Math.min(ancho * 0.42, Math.max(...filas.map((f) => f.nombre.length)) * 7 + 10);
+    const dec = Math.max(...filas.map((f) => Math.abs(f.valor))) >= 1000 ? 0 : Math.max(1, ...filas.map((f) => decimales(f.serie))), textos = filas.map((f) => numero(f.valor, dec)), vA = Math.max(...textos.map((t) => t.length)) * 7.4 + 12;
+    const todos = filas.flatMap((f) => [f.valor, f.antes ?? 0]), min = Math.min(0, ...todos), max = Math.max(0, ...todos);
+    const izq = nombreA + 4, der = vA + 4; // los valores van en una columna a la derecha: nunca chocan con barras ni marcas
     const svg = nodo("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": op.etiqueta });
     filas.forEach((f, i) => {
-      const y = i * alto + 5, a = X(Math.min(0, f.valor)), b = X(Math.max(0, f.valor)), g = nodo("a", { class: "fila", href: `serie.html?id=${f.serie.id}` });
-      const corto = f.nombre.length * 7 > nombreA ? f.nombre.slice(0, Math.floor(nombreA / 7) - 1).trimEnd() + "…" : f.nombre;
-      g.append(nodo("title", {}, `${f.serie.nombre}: ${textos[i]} ${f.serie.unidad}`), nodo("rect", { x: 0, y: y - 4, width: W, height: alto, class: "zona" }),
-        nodo("text", { x: 0, y: y + 13, class: "nombre" }, corto), nodo("rect", { x: a, y, width: Math.max(1, b - a), height: 17, rx: 2, fill: color, class: f.valor < 0 ? "negativa" : undefined }),
-        nodo("text", { x: f.valor < 0 ? a - 6 : b + 6, y: y + 13, class: "valor", "text-anchor": f.valor < 0 ? "end" : "start" }, textos[i]));
+      const x0 = Math.floor(i / porCol) * (ancho + hueco), X = (v) => x0 + izq + ((v - min) / (max - min || 1)) * (ancho - izq - der);
+      const cy = y0 + (i % porCol + 0.5) * paso, a = X(Math.min(0, f.valor)), b = X(Math.max(0, f.valor)), m = f.antes == null ? null : X(f.antes);
+      const corto = f.nombre.length * 7 > nombreA ? f.nombre.slice(0, Math.floor(nombreA / 7) - 1).trimEnd() + "…" : f.nombre, g = nodo("a", { class: "fila", href: `serie.html?id=${f.serie.id}`, "aria-label": `${f.serie.nombre}, ${op.ahora}: ${textos[i]}${f.antes == null ? "" : `; ${op.entonces}: ${numero(f.antes, dec)}`}` });
+      g.append(nodo("rect", { x: x0, y: cy - paso / 2, width: ancho, height: paso, class: "zona" }), nodo("text", { x: x0, y: cy + 4.5, class: "nombre" }, corto),
+        nodo("rect", { x: a, y: cy - grosor / 2, width: Math.max(1, b - a), height: grosor, rx: 2, fill: color, class: f.valor < 0 ? "negativa" : undefined }));
+      if (m !== null) g.append(nodo("line", { x1: m, x2: m, y1: cy - grosor / 2 - 3, y2: cy + grosor / 2 + 3, class: "antes" }));
+      g.append(nodo("text", { x: x0 + ancho, y: cy + 4.5, class: "valor", "text-anchor": "end" }, textos[i]));
+      g.addEventListener("pointermove", (ev) => mostrarGlobo([[color, op.ahora, textos[i]], ...(f.antes == null ? [] : [["var(--tinta)", op.entonces, numero(f.antes, dec)]])], f.serie.nombre, ev.clientX, ev.clientY));
+      g.addEventListener("pointerleave", ocultarGlobo);
       svg.append(g);
     });
-    svg.append(nodo("line", { x1: X(0), x2: X(0), y1: 0, y2: H, class: "cero" }));
+    for (let c = 0; c < cols; c++) { const x = c * (ancho + hueco) + izq + ((0 - min) / (max - min || 1)) * (ancho - izq - der); svg.append(nodo("line", { x1: x, x2: x, y1: y0, y2: H - y0, class: "cero" })); }
     caja.replaceChildren(svg);
   };
   observar(caja, dibujar);
