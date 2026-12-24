@@ -269,6 +269,15 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; align-items: center;
 #paneles .corte, #paneles .panel { scroll-margin-top: 5rem; }
 .tiempo .corto { display: none; }
 fieldset .campo { width: auto; min-height: 2.5rem; padding: .3rem .4rem; border-color: var(--linea); color: var(--tinta); }
+.elegir { background: none; border: 1px solid var(--linea); border-radius: 6px; padding: .45rem .9rem; font-size: .9375rem; cursor: pointer; min-height: 2.5rem; white-space: nowrap; }
+.elegir:hover { background: var(--papel-2); } .elegir[aria-pressed="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.dialogo { border: 0; padding: 0; border-radius: 10px; background: var(--papel); color: var(--tinta); width: min(27rem, calc(100vw - 2rem)); box-shadow: 0 18px 50px rgb(6 24 33 / .35); }
+.dialogo::backdrop { background: rgb(6 24 33 / .55); }
+.dialogo form { padding: 1.4rem 1.5rem 1.5rem; } .dialogo h2 { font-size: 1.25rem; margin: 0 0 .35rem; } .dialogo .unidad { margin: 0 0 1.1rem; }
+.dialogo .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; } .dialogo label { font-size: .875rem; font-weight: 600; min-width: 0; } .dialogo .campo { display: block; margin-top: .3rem; min-width: 0; font-weight: 400; padding-inline: .6rem; color: var(--tinta); }
+.acciones-dialogo { display: flex; justify-content: flex-end; gap: .7rem; margin-top: 1.4rem; }
+.aviso-periodo { flex-basis: 100%; margin: 0; } .aviso-periodo:empty { display: none; }
+@media (max-width: 380px) { .dialogo .dos { grid-template-columns: 1fr; } }
 .rotulo { font-size: .9rem; color: var(--tinta-2); }
 .ancho.controles { margin-block: 1.1rem 0; }
 #rango { display: contents; }

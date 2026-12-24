@@ -1,6 +1,6 @@
-import { html, temporal } from "./grafico.js";
-import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, valorTexto, vigencia } from "./marco.js";
-import { decimales, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
+import { conVacios, html, temporal } from "./grafico.js";
+import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto, vigencia } from "./marco.js";
+import { decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, recortar } from "./tiempo.js";
 
 const graficos = [];
@@ -8,13 +8,19 @@ function indicador({ titulo, serie: s, apoyo }) {
   if (!s) return html("article", { clase: "indicador" }, html("h3", {}, titulo), html("p", { clase: "vacio" }, "La fuente no entregó este dato todavía."));
   const r = resumen(s), caja = html("div", { clase: "grafico" });
   const otra = apoyo?.modo === "suma12" ? { ...transformar({ ...s, flujo: true }, "suma12"), id: s.id } : apoyo?.serie, u = otra && ultimo(otra.datosT ?? otra.datos);
-  graficos.push((rango) => temporal(caja, [{ ...s, puntos: recortar(s, rango), color: color(s.sector) }], { mini: true, alto: 104, forma: s.tipo === "saldo" || /^pib-|resultado/.test(s.id) ? "barras" : "linea", etiqueta: `${s.nombre}, ${s.unidad}. Use las flechas para recorrer los datos.` }));
+  const nota = html("span"), validos = [s.desde, r.periodo];
+  // La portada trae los años recientes; la historia completa se pide solo si el periodo elegido la necesita.
+  graficos.push({ id: s.id, alcanza: (rango) => rango.clave !== "TODO" && (rango.clave || rango.desde >= s.datos[0][0].slice(0, 10) || s.datos[0][0] === s.desde), dibujar: (rango, completa) => {
+    const puntos = recortar(completa ?? s, rango);
+    nota.textContent = conVacios({ ...s, puntos }) ? "Línea de puntos: sin dato en la fuente. " : "";
+    temporal(caja, [{ ...s, puntos, color: color(s.sector) }], { vacio: `Sin datos en el periodo elegido. Esta serie va de ${validos.map((p) => nombrePeriodo(p)).join(" a ")}.`, mini: true, alto: 104, forma: s.tipo === "saldo" || /^pib-|resultado/.test(s.id) ? "barras" : "linea", etiqueta: `${s.nombre}, ${s.unidad}. Use las flechas para recorrer los datos.` });
+  } });
   return html("article", { clase: "indicador", style: `--color:${color(s.sector)}` },
     html("h3", {}, html("a", { href: fichaUrl(s.id) }, titulo)), html("p", { clase: "unidad" }, `${inicial(s.unidad)}.`), vigencia([s]),
     html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
     html("ul", { clase: "cambios" }, ...r.comparaciones.map((c) => lineaCambio(s, c))),
     html("p", { clase: "apoyo" }, u ? [html("a", { href: fichaUrl(otra.id) + (apoyo.modo ? `&modo=${apoyo.modo}` : "") }, apoyo.titulo), `, ${nombrePeriodo(u.periodo)}: `, html("strong", {}, numero(u.valor, Math.abs(u.valor) >= 1000 ? 0 : decimales(otra)) + (otra.unidad.startsWith("%") ? " %" : ""))] : ""),
-    caja, html("p", { clase: "pie" }, `Fuente: ${s.fuente}. Actualizado: ${fecha(s.actualizado)}. `, avisoAtraso(s)));
+    caja, html("p", { clase: "pie" }, `Fuente: ${s.fuente}. Actualizado: ${fecha(s.actualizado)}. `, nota, avisoAtraso(s)));
 }
 function enCinta(s) {
   const r = resumen(s), c = r.comparaciones[0], caja = html("div", { clase: "chispa" });
@@ -37,9 +43,20 @@ try {
   const [portada, sectores, estado, catalogo] = await Promise.all(["portada.json", "sectores.json", "estado.json", "catalogo.json"].map(datos));
   $("#cinta").replaceChildren(...portada.cinta.map(enCinta));
   $("#indicadores").replaceChildren(...portada.grupos.map((g) => html("section", { clase: "grupo" }, html("h2", {}, g.nombre), html("div", { clase: "indicadores" }, ...g.indicadores.map(indicador)))));
-  const elegir = (rango) => graficos.forEach((g) => g(rango));
-  $("#rango").replaceChildren(html("span", { clase: "rotulo" }, "Periodo de los gráficos"), control({ claves: ["1A", "3A", "5A"], inicial: "3A", fechas: false, alCambiar: elegir }).nodo);
-  elegir({ clave: "3A" });
+  const todas = portada.grupos.flatMap((g) => g.indicadores.map((i) => i.serie)).filter(Boolean), aviso = html("p", { clase: "unidad aviso-periodo", role: "status" });
+  let turno = 0;
+  const elegir = async (rango) => {
+    const mio = ++turno;
+    try {
+      const completas = await Promise.all(graficos.map((g) => (g.alcanza(rango) ? null : serie(g.id))));
+      if (mio !== turno) return; // ya se eligió otro periodo
+      graficos.forEach((g, i) => g.dibujar(rango, completas[i]));
+      aviso.textContent = ["3M", "6M", "1A", "3A"].includes(rango.clave) ? "Los indicadores trimestrales muestran al menos cuatro trimestres y los anuales, cinco años." : "";
+    } catch (e) { console.error(e); if (mio === turno) aviso.textContent = "No se pudo cargar la historia completa. Intente de nuevo."; }
+  };
+  $("#rango").replaceChildren(html("span", { clase: "rotulo" }, "Periodo de los gráficos"), control({ claves: ["3M", "6M", "1A", "3A", "5A", "TODO"], inicial: "3A", fechas: "emergente", alCambiar: elegir,
+    min: Math.min(...todas.map((s) => fechaInicio(s.desde))), max: Math.max(...todas.map((s) => fechaFin(ultimo(s.datos).periodo))) }).nodo, aviso);
+  await elegir({ clave: "3A" });
   $("#sectores").replaceChildren(...sectores.sectores.map((s) => html("li", {}, html("a", { href: `sector.html?id=${s.id}`, style: `--color:${color(s.id)}` }, html("strong", {}, s.nombre), html("span", {}, s.descripcion)))));
   const atrasadas = catalogo.series.filter((s) => s.atraso).length, mal = estado.fuentes.filter((f) => f.estado !== "ok");
   $("#pulso").replaceChildren(html("span", {}, "Última consulta: ", html("strong", {}, fecha(estado.generado))),

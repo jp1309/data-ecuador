@@ -9,6 +9,8 @@ const T = fechaFin("2026-10"), ver = (s, r, t = T) => { const d = recortar(s, r,
 
 test("los botones muestran exactamente los últimos meses", () => {
   const s = mensual("2010-01", 202); // hasta octubre de 2026
+  assert.deepEqual(ver(s, { clave: "3M" }), ["2026-08", "2026-10", 3]);
+  assert.deepEqual(ver(s, { clave: "6M" }), ["2026-05", "2026-10", 6]);
   assert.deepEqual(ver(s, { clave: "1A" }), ["2025-11", "2026-10", 12]);
   assert.deepEqual(ver(s, { clave: "5A" }), ["2021-11", "2026-10", 60]);
   assert.deepEqual(ver(s, { clave: "TODO" }), ["2010-01", "2026-10", 202]);
@@ -36,4 +38,8 @@ test("las barras comparan el último periodo con el mismo mes de años antes", (
   assert.deepEqual(extremos(s, { clave: "TODO" }, T), ["2026-10", "2010-01"]);
   assert.deepEqual(extremos(s, { desde: "2019-06", hasta: "2022-04" }, T), ["2022-04", "2019-06"]);
   assert.deepEqual(extremos([mensual("2024-01", 34)], { clave: "10A" }, T), ["2026-10", "2024-01"]); // sin historia: el primero que existe
+});
+test("un periodo elegido por día incluye el mes y el trimestre que lo contienen", () => {
+  assert.deepEqual(ver(mensual("2010-01", 202), { desde: "2020-03-15", hasta: "2021-02-10" }), ["2020-03", "2021-02", 12]);
+  assert.deepEqual(ver({ frecuencia: "T", datos: [["2019-T4", 1], ["2020-T1", 2], ["2020-T2", 3], ["2020-T3", 4]] }, { desde: "2020-03-15", hasta: "2020-04-01" }), ["2020-T1", "2020-T2", 2]);
 });

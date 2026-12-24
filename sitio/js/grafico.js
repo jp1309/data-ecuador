@@ -96,7 +96,7 @@ export function temporal(caja, series, op = {}) {
     if (!W) return;
     const H = op.alto ?? altura(W);
     const con = series.filter((s) => ultimo(s.puntos));
-    if (!con.length) { caja.replaceChildren(html("p", { clase: "vacio" }, "Sin datos en el periodo elegido.")); return; }
+    if (!con.length) { caja.replaceChildren(html("p", { clase: "vacio" }, op.vacio ?? "Sin datos en el periodo elegido.")); return; }
     const barras = op.forma === "barras", varias = con.length > 1, etiquetar = varias && con.length <= 5 && W >= 460 && !op.mini;
     const valores = con.flatMap((s) => s.puntos.map((d) => d[1]).filter((v) => v !== null));
     const [y0, y1] = dominio(valores, barras);
@@ -115,7 +115,7 @@ export function temporal(caja, series, op = {}) {
         nodo("text", { x: M.l - 8, y: Y(v) + 4, class: "eje", "text-anchor": "end" }, numero(v, ejeY.decimales)));
     }
     if (op.mini) {
-      const a = new Date(t0).getUTCFullYear(), b = new Date(t1).getUTCFullYear();
+      const orden = [...extremos].sort((x, y) => fechaFin(x) - fechaFin(y)), a = nombrePeriodo(orden[0]), b = nombrePeriodo(orden.at(-1)); // primer y último dato a la vista
       svg.append(nodo("text", { x: M.l, y: H - 2, class: "eje" }, a), nodo("text", { x: W - M.r, y: H - 2, class: "eje", "text-anchor": "end" }, b === a ? "" : b));
     }
     let previa = null;
