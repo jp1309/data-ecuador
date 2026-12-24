@@ -99,7 +99,7 @@ export function temporal(caja, series, op = {}) {
     const [y0, y1] = dominio(valores, barras);
     const ejeY = marcas(y0, y1, op.mini ? 2 : H < 240 ? 4 : 5);
     const anchoY = op.mini ? 0 : Math.max(...ejeY.lista.map((v) => numero(v, ejeY.decimales).length)) * 6.9 + 10;
-    const derecha = op.mini ? 6 : etiquetar ? Math.min(150, Math.max(...con.map((s) => s.corto.length)) * 6.8 + 14) : 12;
+    const derecha = op.mini ? 6 : etiquetar ? Math.min(W * 0.34, 185, Math.max(...con.map((s) => s.corto.length)) * 7 + 14) : 12;
     const M = { t: op.mini ? 8 : 12, r: derecha, b: op.mini ? 16 : 24, l: op.mini ? 2 : anchoY };
     const extremos = con.flatMap((s) => { const v = s.puntos.filter((d) => d[1] !== null); return [v[0][0], v.at(-1)[0]]; });
     let t0 = Math.min(...extremos.map(barras ? fechaInicio : posicion)), t1 = Math.max(...extremos.map(barras ? fechaFin : posicion));
@@ -138,7 +138,8 @@ export function temporal(caja, series, op = {}) {
       }
     } else for (const s of con) {
       const partes = tramos(s);
-      if (op.area) for (const t of partes) if (t.length > 1) svg.append(nodo("path", { d: `M${X(t[0][0]).toFixed(1)},${H - M.b}L${t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")}L${X(t.at(-1)[0]).toFixed(1)},${H - M.b}Z`, fill: s.color, class: "area" }));
+      const piso = y0 < 0 && y1 > 0 ? Y(0) : H - M.b;
+      if (op.area) for (const t of partes) if (t.length > 1) svg.append(nodo("path", { d: `M${X(t[0][0]).toFixed(1)},${piso}L${t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")}L${X(t.at(-1)[0]).toFixed(1)},${piso}Z`, fill: s.color, class: "area" }));
       svg.append(nodo("path", { d: partes.map((t) => "M" + t.map(([x, v]) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join("L")).join(""), fill: "none", stroke: s.color, class: op.mini ? "linea mini" : "linea" }));
       for (const t of partes) if (t.length === 1) svg.append(nodo("circle", { cx: X(t[0][0]), cy: Y(t[0][1]), r: 1.8, fill: s.color }));
       const [x, v] = partes.at(-1).at(-1);
@@ -151,7 +152,7 @@ export function temporal(caja, series, op = {}) {
       for (const x of e) {
         const y = (x.ty ?? x.y) - sobra;
         if (Math.abs(y - x.y) > 5) svg.append(nodo("path", { d: `M${x.x + 6},${x.y}L${W - M.r + 8},${y}`, stroke: x.s.color, class: "guia" }));
-        svg.append(nodo("text", { x: W - M.r + 11, y: y + 4, class: "directa" }, x.s.corto));
+        svg.append(nodo("text", { x: W - M.r + 11, y: y + 4, class: "directa" }, x.s.corto.length * 7 + 14 > M.r + 7 ? x.s.corto.slice(0, Math.floor((M.r - 14) / 7) - 1).trimEnd() + "…" : x.s.corto));
       }
     }
     const cruz = nodo("line", { y1: M.t, y2: H - M.b, class: "cruz", visibility: "hidden" }), aros = con.map((s) => nodo("circle", { r: 4.5, fill: s.color, class: "punto", visibility: "hidden" }));

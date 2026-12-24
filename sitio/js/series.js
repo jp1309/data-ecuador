@@ -66,11 +66,12 @@ export const decimales = (s) => (s.modo && !["nivel", "suma12"].includes(s.modo)
 // flujo: se puede sumar en 12 meses (exportaciones, ventas); un saldo a una fecha (reservas, crédito) no.
 export const admite = {
   nivel: () => true,
-  var_previa: () => true,
+  // Un acumulado desde enero vuelve a empezar cada año: solo se compara con el mismo mes del año anterior.
+  var_previa: (s) => !/acumulado desde enero/.test(s.unidad),
   var_anual: () => true,
   suma12: (s) => !!s.flujo && s.tipo !== "indice",
   var_suma12: (s) => !!s.flujo && s.tipo !== "saldo",
-  base100: (s) => s.tipo === "nivel" || s.tipo === "indice",
+  base100: (s) => admite.var_previa(s) && s.tipo === "nivel" || s.tipo === "indice",
 };
 const relativa = (s) => s.tipo === "nivel" || s.tipo === "indice";
 
@@ -134,9 +135,9 @@ export function resumen(s) {
   const u = ultimo(s.datos);
   if (!u) return null;
   const indice = posiciones(s), comparaciones = [];
-  for (const anual of s.frecuencia === "A" ? [false] : [false, true]) {
+  for (const anual of s.frecuencia === "A" ? [false] : admite.var_previa(s) ? [false, true] : [true]) {
     const a = s.datos[anterior(s, indice, u.i, anual)];
-    if (a && a[1] !== null) comparaciones.push({ periodo: a[0], ...cambio(s, u.valor, a[1]) });
+    if (a && a[1] !== null) comparaciones.push({ periodo: a[0], anual, ...cambio(s, u.valor, a[1]) });
   }
   return { ...u, comparaciones: comparaciones.filter((c) => c.valor !== undefined) };
 }

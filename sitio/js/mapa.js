@@ -47,7 +47,7 @@ try {
     const [t0, t1] = limites(rango, fechaFin(cierre())), puntos = todos.filter(([p]) => fechaFin(p) >= t0 && fechaFin(p) <= t1);
     temporal($("#difusion"), [{ nombre: "Series con variación positiva", corto: "Positivas", unidad: "% de las series", frecuencia: "M", dec: 0, puntos, color: "var(--acento)" }], { alto: 210, etiqueta: "Porcentaje de series con variación positiva" });
   }
-  const nombreCorto = (s) => s.nombre.replace(/^IMAEc, (?=total|no petrolero)/, "IMAEc ").replace(/^IMAEc, |^Operaciones de crédito, |^Recaudación del (?=impuesto)/, "").replace(/, serie original$|, monto del mes$|, total del mes$/, "").replace(/^Recaudación del SRI, total del archivo$/, "Recaudación total del SRI").replace(/^Exportaciones de |^Importaciones de /, "").replace(/^./, (x) => x.toUpperCase());
+  const nombreCorto = (s) => s.nombre.replace(/^IMAEc, (?=total|no petrolero)/, "IMAEc ").replace(/^IMAEc, |^Operaciones de crédito, |^Recaudación del (?=impuesto)/, "").replace(/, serie original$|, monto del mes$|, total del mes$/, "").replace(/^Recaudación del SRI, total del archivo$/, "Recaudación total del SRI").replace(/^Exportaciones de |^Importaciones de |^Derivados importados, |^Volumen de (?=exp|imp)/, "").replace(/, volumen importado$/, " importado").replace(/^./, (x) => x.toUpperCase());
 
   $("#mapa").addEventListener("pointerover", (ev) => {
     const td = ev.target.closest("td[data-p]"), f = td?.parentElement.fila;

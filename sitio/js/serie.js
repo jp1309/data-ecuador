@@ -29,7 +29,7 @@ try {
   function dibujar() {
     const puntos = recortar(t, estado.rango, { datos: t.datosT }), con = puntos.filter((d) => d[1] !== null);
     temporal($("#grafico"), [{ ...t, unidad: t.unidadT, puntos, color: tono }], { alto: Math.max(270, Math.min(430, innerWidth * 0.42)), area: s.tipo !== "saldo" && estado.modo === "nivel", forma: s.tipo === "saldo" && s.frecuencia !== "D" && estado.modo === "nivel" && con.length < 130 ? "barras" : "linea", etiqueta: `${s.nombre}. ${t.unidadT}` });
-    const [a, b] = [con[0], con.at(-1)], c = a && b && con.length > 1 && estado.modo === "nivel" ? cambio(s, b[1], a[1]) : null;
+    const [a, b] = [con[0], con.at(-1)], c = a && b && con.length > 1 && estado.modo === "nivel" && admite.var_previa(s) ? cambio(s, b[1], a[1]) : null;
     $("#ventana").replaceChildren(`${inicial(t.unidadT)}. `, a ? `${nombrePeriodo(a[0])} a ${nombrePeriodo(b[0])}. ` : "", c ? html("strong", {}, `Cambio en el periodo mostrado: ${conSigno(c.valor, c.unidad === "%" ? 1 : decimales(s))} ${c.unidad}`) : "");
     if (estado.rango.clave) { const [x0, x1] = limites(estado.rango, fin()); ventana(x0, x1); }
     const q = new URLSearchParams({ id: s.id, ...(estado.modo !== "nivel" ? { modo: estado.modo } : {}), ...(estado.rango.clave ? { r: estado.rango.clave } : {}) });
@@ -54,7 +54,7 @@ try {
   // Estadísticas: siempre sobre el nivel publicado, con la fecha de cada extremo.
   const con = s.datos.filter((d) => d[1] !== null), extremo = (d, f) => d.reduce((a, b) => (f(b[1], a[1]) ? b : a)), corte = limites({ clave: "1A" }, fechaFin(r.periodo))[0];
   const anio = con.filter((d) => fechaFin(d[0]) >= corte), fila = (n, d) => [n, `${valorTexto(s, d[1])}`, nombrePeriodo(d[0])], max = (a, b) => a > b, min = (a, b) => a < b;
-  const filas = [["Último dato", valorTexto(s, r.valor), nombrePeriodo(r.periodo)], ...r.comparaciones.map((c, i) => { const v = s.datos.find((d) => d[0] === c.periodo); return fila(i ? "Un año antes" : "Dato anterior", v); }),
+  const filas = [["Último dato", valorTexto(s, r.valor), nombrePeriodo(r.periodo)], ...r.comparaciones.map((c) => { const v = s.datos.find((d) => d[0] === c.periodo); return fila(c.anual ? "Un año antes" : "Dato anterior", v); }),
     ...(anio.length > 3 ? [fila("Máximo en 12 meses", extremo(anio, max)), fila("Mínimo en 12 meses", extremo(anio, min))] : []), fila("Máximo de la serie", extremo(con, max)), fila("Mínimo de la serie", extremo(con, min))];
   $("#cifras").replaceChildren(...filas.map(([n, v, p]) => html("div", {}, html("dt", {}, n), html("dd", {}, html("strong", {}, v), html("span", {}, p)))));
   const dato = (n, ...v) => html("div", {}, html("dt", {}, n), html("dd", {}, ...v));
@@ -62,9 +62,9 @@ try {
     dato("Actualizado", fecha(s.actualizado)), dato("Última consulta", fecha(s.consultado)), ...(s.nota ? [dato("Nota", s.nota)] : []));
 
   // Últimos datos con sus variaciones.
-  const [vp, va] = ["var_previa", "var_anual"].map((m) => transformar(s, m).datosT), cuantos = 12, idx = s.datos.map((_, i) => i).filter((i) => s.datos[i][1] !== null).slice(-cuantos).reverse(), signo = (v) => (v === null ? "" : conSigno(v, s.tipo === "nivel" || s.tipo === "indice" ? 1 : decimales(s))), u = s.tipo === "nivel" || s.tipo === "indice" ? "%" : s.dif;
-  $("#recientes").replaceChildren(html("div", { clase: "tabla libre" }, html("table", {}, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, "Periodo"), html("th", { scope: "col", clase: "num" }, "Valor"), html("th", { scope: "col", clase: "num" }, `Variación (${u})`), s.frecuencia === "A" ? null : html("th", { scope: "col", clase: "num" }, `Un año (${u})`))),
-    html("tbody", {}, ...idx.map((i) => html("tr", {}, html("th", { scope: "row" }, nombrePeriodo(s.datos[i][0])), html("td", { clase: "num" }, numero(s.datos[i][1], decimales(s))), html("td", { clase: "num" }, signo(vp[i][1])), s.frecuencia === "A" ? null : html("td", { clase: "num" }, signo(va[i][1])))))))) ;
+  const [vp, va] = ["var_previa", "var_anual"].map((m) => transformar(s, m)?.datosT ?? s.datos.map(([p]) => [p, null])), cuantos = 12, idx = s.datos.map((_, i) => i).filter((i) => s.datos[i][1] !== null).slice(-cuantos).reverse(), signo = (v) => (v === null ? "" : conSigno(v, s.tipo === "nivel" || s.tipo === "indice" ? 1 : decimales(s))), u = s.tipo === "nivel" || s.tipo === "indice" ? "%" : s.dif;
+  $("#recientes").replaceChildren(html("div", { clase: "tabla libre" }, html("table", {}, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, "Periodo"), html("th", { scope: "col", clase: "num" }, "Valor"), admite.var_previa(s) ? html("th", { scope: "col", clase: "num" }, `Variación (${u})`) : null, s.frecuencia === "A" ? null : html("th", { scope: "col", clase: "num" }, `Un año (${u})`))),
+    html("tbody", {}, ...idx.map((i) => html("tr", {}, html("th", { scope: "row" }, nombrePeriodo(s.datos[i][0])), html("td", { clase: "num" }, numero(s.datos[i][1], decimales(s))), admite.var_previa(s) ? html("td", { clase: "num" }, signo(vp[i][1])) : null, s.frecuencia === "A" ? null : html("td", { clase: "num" }, signo(va[i][1])))))))) ;
   $("#csv").onclick = () => descargar("csv", [s], `data-ecuador-${s.id}`);
   $("#xlsx").onclick = () => descargar("xlsx", [s], `data-ecuador-${s.id}`);
 

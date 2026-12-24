@@ -68,7 +68,8 @@ export function tabla(series, puntos) {
     html("tbody", {}, ...periodos.map((p) => html("tr", {}, html("th", { scope: "row" }, nombrePeriodo(p)), ...mapas.map((m, i) => html("td", { clase: "num" }, m.has(p) ? numero(m.get(p), decimales(series[i])) : "")))))));
 }
 
-const notas = (series) => [...new Set(series.map((s) => s.nota).filter(Boolean))];
+// Si una nota solo amplía a otra, se muestra la más completa.
+const notas = (series) => [...new Set(series.map((s) => s.nota).filter(Boolean))].filter((n, _, t) => !t.some((o) => o !== n && o.startsWith(n)));
 export function pieFuente(series) {
   const fuentes = [...new Set(series.map((s) => s.fuente))], u = series.map((s) => ultimo(s.datos ?? s.ultimos)).filter(Boolean);
   const reciente = u.sort((a, b) => fechaFin(b.periodo) - fechaFin(a.periodo))[0], act = series.map((s) => s.actualizado).sort().at(-1);
