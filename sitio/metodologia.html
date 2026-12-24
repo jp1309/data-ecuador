@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuentes y metodología | Data Ecuador</title>
+  <meta name="description" content="Fuentes, cálculos, validación y límites de los datos de Data Ecuador.">
+  <meta property="og:title" content="Fuentes y metodología | Data Ecuador">
+  <meta property="og:description" content="Fuentes, cálculos, validación y límites de los datos de Data Ecuador.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/metodologia.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="explorador.html">Explorador</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="metodologia.html" aria-current="page">Metodología</a>
+      </nav>
+      <button class="tema" type="button">Modo oscuro</button>
+    </div>
+  </header>
+  <div class="apertura">
+    <div class="ancho">
+      <div>
+        <h1>Fuentes y metodología</h1>
+        <p>De dónde sale cada cifra, cómo se calcula, cómo se valida y qué límites tiene.</p>
+      </div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <div class="seccion"><div class="ancho">
+      <section class="texto" aria-label="Metodología">
+        <h2>Principios</h2>
+        <ul>
+          <li>El portal solo publica datos de fuentes oficiales. No estima, no proyecta y no rellena vacíos. Si falta un dato, la línea del gráfico se corta y la tabla queda vacía.</li>
+          <li>Cada cifra indica su fuente, el periodo al que corresponde y la fecha en que cambió por última vez en este portal.</li>
+          <li>Las fuentes revisan sus cifras. Una serie puede cambiar hacia atrás sin aviso previo.</li>
+        </ul>
+        <h2>Fuentes</h2>
+        <ul>
+          <li><strong>Banco Central del Ecuador (BCE), BCEData.</strong> Base de series de la que sale la mayoría de los datos: producto interno bruto (PIB), precios, comercio exterior, petróleo, finanzas públicas, dinero, crédito, tasas de interés y riesgo país.</li>
+          <li><strong>BCE, Reporte Monetario Semanal.</strong> Archivo de Excel con reservas internacionales, depósitos y crédito por semana, y el crédito mensual más reciente.</li>
+          <li><strong>BCE, calendario de publicaciones.</strong> Fechas previstas de cada estadística.</li>
+          <li><strong>Instituto Nacional de Estadística y Censos (INEC).</strong> Tabulados de la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU).</li>
+          <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto y de vehículos nuevos, desde 2024.</li>
+        </ul>
+        <h2>Actualización y validación</h2>
+        <p>El proceso está diseñado para correr una vez al día. Antes de reemplazar una serie se comprueba que:</p>
+        <ul>
+          <li>los periodos sean válidos, estén en orden, no se repitan y no sean futuros;</li>
+          <li>los valores sean numéricos y estén en un rango posible;</li>
+          <li>el último periodo no retroceda y la historia no se acorte más de 3 %;</li>
+          <li>no más de 30 % de los datos históricos cambie en más de 50 %.</li>
+        </ul>
+        <p>Si una serie no pasa estas pruebas o su fuente no responde, se conserva el último dato válido y el problema aparece en el estado de las fuentes.</p>
+        <h2 id="estado">Estado de las fuentes</h2>
+      </section>
+      <div class="tabla libre"><table><thead><tr><th scope="col">Fuente</th><th scope="col">Última consulta</th><th scope="col">Última consulta válida</th></tr></thead><tbody id="fuentes"></tbody></table></div>
+      <section class="texto" style="margin-top:2.4rem">
+        <h2>Cálculos</h2>
+        <ul>
+          <li><strong>Variación mensual, trimestral, semanal o anual:</strong> cambio porcentual frente al periodo indicado, cuando la serie es un nivel positivo o un índice.</li>
+          <li><strong>Tasas:</strong> el cambio es una resta y se expresa en puntos porcentuales. El riesgo país está en puntos básicos y su variación también se calcula como resta.</li>
+          <li><strong>Saldos que pueden ser negativos,</strong> como la balanza comercial: el cambio se expresa en millones de dólares de los Estados Unidos (USD), porque un porcentaje no tendría sentido.</li>
+          <li><strong>Base 100:</strong> valor dividido para el del periodo base, por 100. No se aplica a tasas ni a saldos. Al comparar frecuencias distintas, la base es el trimestre o año que contiene el mes elegido y, en series semanales, el primer dato de ese mes.</li>
+          <li><strong>Falta de comparación:</strong> si el periodo de comparación no existe en la fuente, el resultado queda vacío.</li>
+        </ul>
+        <p>El archivo de Excel incluye todas estas transformaciones escritas como fórmulas sobre los datos de la fuente. El CSV descarga lo que se ve en el gráfico, con la historia completa y el valor original al lado. Usa coma como separador y punto decimal.</p>
+        <h2>Datos atrasados</h2>
+        <p>Una serie se marca como atrasada cuando pasaron más de 4 días desde la fecha del calendario oficial del BCE y el dato previsto todavía no aparece. Las series sin fecha en ese calendario usan un plazo fijado para este portal según el ritmo habitual de cada estadística. El calendario oficial está disponible hasta diciembre de 2026.</p>
+        <h2>Límites que conviene conocer</h2>
+        <ul>
+          <li><strong>PIB:</strong> la cifra principal de la portada es la variación frente al trimestre anterior, con ajuste estacional. No es la variación anual, que se muestra aparte.</li>
+          <li><strong>Empleo:</strong> las cifras mensuales provienen de una muestra. Un cambio entre dos meses puede no ser estadísticamente significativo. Antes de 2021 la encuesta no fue mensual, por lo que la línea tiene cortes.</li>
+          <li><strong>Riesgo país:</strong> indicador de bonos de mercados emergentes (EMBI, por sus siglas en inglés). El BCE publica valores mensuales; el portal no tiene el dato diario.</li>
+          <li><strong>Reservas semanales:</strong> el Excel oficial trae una fecha con el año mal escrito (6 de febrero de 2025 dentro del bloque de 2026). El portal usa el año del bloque.</li>
+          <li><strong>Depósitos y crédito semanales:</strong> cada reporte solo conserva las semanas del mes en curso. Cinco reportes de 2026 están vacíos en el sitio del BCE (6 de marzo, 22 y 29 de mayo, 5 y 12 de junio), por lo que faltan semanas.</li>
+          <li><strong>Recaudación del SRI:</strong> es la suma de los valores del archivo de datos abiertos, que incluye multas, intereses y otros conceptos. Puede diferir de la recaudación que comunica el SRI.</li>
+          <li><strong>Vehículos nuevos:</strong> el archivo repite un vehículo cuando su trámite tiene varias fechas. El portal cuenta cada código una sola vez dentro de cada archivo anual, en su primera fecha de proceso. Cerca de 0,5 % de los códigos aparece en los archivos de dos años seguidos, lo que afecta sobre todo a enero (alrededor de 2,6 % en 2026).</li>
+          <li><strong>Electricidad:</strong> el portal todavía no tiene series propias. Los datos de la Corporación Eléctrica del Ecuador (CELEC) están en <a href="https://jp1309.github.io/celec">su tablero</a>.</li>
+        </ul>
+        <h2>Series publicadas</h2>
+      </section>
+      <div class="series" id="series"></div>
+      <section class="texto" style="margin-top:2.4rem">
+        <h2>Tableros relacionados</h2>
+        <ul>
+          <li><a href="https://jp1309.github.io/celec">Energía (CELEC)</a></li>
+          <li><a href="https://jp1309.github.io/el-nino-dashboard/">El Niño</a></li>
+          <li><a href="https://jp1309-macro-dashboard.streamlit.app">Macroeconomía</a></li>
+        </ul>
+      </section>
+    </div></div>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

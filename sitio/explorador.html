@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es-EC" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorador de series | Data Ecuador</title>
+  <meta name="description" content="Busque, compare y transforme series económicas de Ecuador. Descarga en CSV y Excel con fórmulas.">
+  <meta property="og:title" content="Explorador de series | Data Ecuador">
+  <meta property="og:description" content="Busque, compare y transforme series económicas de Ecuador. Descarga en CSV y Excel con fórmulas.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try { document.documentElement.dataset.tema = localStorage.getItem("tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro"); } catch { /* sin almacenamiento */ }
+  </script>
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/explorador.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Ir al contenido</a>
+  <header class="cabecera">
+    <div class="ancho">
+      <a class="marca" href="index.html">Data Ecuador</a>
+      <nav class="menu" aria-label="Principal">
+        <a href="index.html">Hoy</a>
+        <a href="sector.html">Sectores</a>
+        <a href="explorador.html" aria-current="page">Explorador</a>
+        <a href="calendario.html">Calendario</a>
+        <a href="metodologia.html">Metodología</a>
+      </nav>
+      <button class="tema" type="button">Modo oscuro</button>
+    </div>
+  </header>
+  <div class="apertura">
+    <div class="ancho">
+      <div>
+        <h1>Explorador</h1>
+        <p>Busque una serie, compárela con otras, cambie su transformación y descargue los datos. USD: dólares de los Estados Unidos.</p>
+      </div>
+    </div>
+  </div>
+  <main id="contenido">
+    <noscript><p class="ancho mensaje">Este portal necesita JavaScript para mostrar los datos.</p></noscript>
+    <div class="ancho explorador">
+      <section class="buscador" aria-label="Buscar series">
+        <label for="busca">Buscar</label>
+        <input class="campo" id="busca" type="search" placeholder="inflación, petróleo, crédito" autocomplete="off">
+        <label for="sector">Sector</label>
+        <select class="campo" id="sector"><option value="">Todos los sectores</option></select>
+        <p class="unidad" id="cuenta" aria-live="polite" style="margin-top:.8rem"></p>
+        <div class="resultados" id="resultados" style="margin-top:.3rem"></div>
+      </section>
+      <section class="lienzo" aria-label="Series elegidas">
+        <div class="elegidas" id="elegidas"></div>
+        <div class="controles">
+          <div class="segmento" id="modo" role="group" aria-label="Transformación">
+            <button type="button" value="nivel">Nivel</button>
+            <button type="button" value="var_previa">Variación mensual</button>
+            <button type="button" value="var_anual">Variación anual</button>
+            <button type="button" value="base100">Base 100</button>
+          </div>
+        <div class="segmento" id="rango" role="group" aria-label="Periodo del gráfico">
+          <button type="button" value="5">5 años</button>
+          <button type="button" value="10" aria-pressed="true">10 años</button>
+          <button type="button" value="0">Todo</button>
+        </div>
+          <div id="campo-base" hidden><label for="base">Mes base</label><input class="campo" id="base" type="month"></div>
+        </div>
+        <p class="mensaje" id="aviso" role="status" hidden></p>
+        <div id="graficos"><p class="vacio">Cargando datos…</p></div>
+        <div class="descargas">
+          <button class="boton" type="button" id="xlsx">Descargar Excel con fórmulas</button>
+          <button class="boton claro" type="button" id="csv">Descargar CSV</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="final">
+    <div class="ancho">
+      <p>Data Ecuador es un proyecto personal e independiente. Las cifras son oficiales y pueden ser revisadas por sus fuentes. <a href="metodologia.html">Fuentes y metodología</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -36,3 +36,16 @@ test("base 100", () => {
   assert.deepEqual(r.datosT.map((d) => d[1]), [100, 150]);
   assert.equal(transformar(s("nivel", [["2026-02", 75]]), "base100", "2026-01"), null);
 });
+
+test("el resumen compara con periodos explícitos y conserva el signo", async () => {
+  const { resumen } = await import("../sitio/js/series.js");
+  const meses = Array.from({ length: 13 }, (_, i) => [i < 1 ? "2025-10" : i < 3 ? `2025-${10 + i}` : `2026-${String(i - 2).padStart(2, "0")}`, 100]);
+  meses[12][1] = 90; meses[0][1] = 120;
+  const nivel = resumen({ frecuencia: "M", tipo: "nivel", datos: meses });
+  assert.equal(nivel.periodo, "2026-10");
+  assert.deepEqual(nivel.comparaciones.map((c) => [c.periodo, Math.round(c.valor), c.unidad]), [["2026-09", -10, "%"], ["2025-10", -25, "%"]]);
+  const saldo = resumen({ frecuencia: "M", tipo: "saldo", dif: "millones de USD", datos: [["2026-09", 254], ["2026-10", -26]] });
+  assert.deepEqual(saldo.comparaciones, [{ periodo: "2026-09", valor: -280, unidad: "millones de USD" }]);
+  // Si falta el mes anterior no se compara con otro.
+  assert.deepEqual(resumen({ frecuencia: "M", tipo: "nivel", datos: [["2026-08", 1], ["2026-10", 2]] }).comparaciones, []);
+});

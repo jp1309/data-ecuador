@@ -59,10 +59,10 @@ export const conSigno = (v, d = 1) => {
   const t = numero(v, d);
   return v > 0 && /[1-9]/.test(t) ? "+" + t : t;
 };
-/** Decimales suficientes para distinguir los valores de un eje o una serie. */
-export function decimalesPara(maximo) {
-  const a = Math.abs(maximo);
-  return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 1 : 2;
+/** Decimales que se muestran. Las descargas llevan siempre el valor completo. */
+export function decimales(s) {
+  if (s.unidad === "vehículos") return 0;
+  return s.unidad === "USD por barril" || s.id === "inflacion-mensual" ? 2 : 1;
 }
 
 // tipo: "nivel" (positivo), "indice", "saldo" (puede ser negativo), "tasa" (en porcentaje o puntos).
@@ -101,9 +101,23 @@ export function transformar(s, modo, base = null) {
   const frente = modo === "var_anual" ? "mismo periodo del año anterior" : PREVIO[s.frecuencia];
   return { ...s, datosT, unidadT: `${relativa(s) ? "variación en %" : unidadDiferencia(s)} frente al ${frente}`.replace("al semana", "a la semana") };
 }
-export function unidadDiferencia(s) {
-  if (s.tipo !== "tasa") return `diferencia en ${s.unidad}`;
-  return /básicos/.test(s.unidad) ? "diferencia en puntos básicos" : "diferencia en puntos porcentuales";
+export const unidadDiferencia = (s) => `diferencia en ${s.dif || s.unidad}`;
+/** Cambio entre dos observaciones: en % para niveles e índices, en unidades para tasas y saldos. */
+export function cambio(s, actual, anterior) {
+  if (actual === null || anterior === null || anterior === undefined) return null;
+  if (!relativa(s)) return { valor: actual - anterior, unidad: s.dif };
+  return anterior > 0 ? { valor: (actual / anterior - 1) * 100, unidad: "%" } : null;
+}
+/** Último dato con sus dos comparaciones: periodo anterior y mismo periodo del año anterior. */
+export function resumen(s) {
+  const u = ultimo(s.datos);
+  if (!u) return null;
+  const mapa = new Map(s.datos), previa = desplazar(u.periodo, -1), comparaciones = [];
+  const a = previa === null ? ultimo(s.datos.slice(0, u.i)) : mapa.get(previa) != null ? { periodo: previa, valor: mapa.get(previa) } : null;
+  if (a) comparaciones.push({ periodo: a.periodo, ...cambio(s, u.valor, a.valor) });
+  const anual = s.frecuencia in PASOS_ANIO && s.frecuencia !== "A" ? desplazar(u.periodo, -PASOS_ANIO[s.frecuencia]) : null;
+  if (anual && mapa.get(anual) != null) comparaciones.push({ periodo: anual, ...cambio(s, u.valor, mapa.get(anual)) });
+  return { ...u, comparaciones: comparaciones.filter((c) => c.valor !== undefined) };
 }
 export const etiquetaPrevio = (f) => PREVIO[f];
 
