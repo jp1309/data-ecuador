@@ -59,7 +59,7 @@ try {
   $("#cifras").replaceChildren(...filas.map(([n, v, p]) => html("div", {}, html("dt", {}, n), html("dd", {}, html("strong", {}, v), html("span", {}, p)))));
   const dato = (n, ...v) => html("div", {}, html("dt", {}, n), html("dd", {}, ...v));
   $("#origen").replaceChildren(dato("Fuente", html("a", { href: s.fuente_url }, s.fuente)), dato("Cuadro", s.cuadro), dato("Frecuencia", inicial(FRECUENCIAS[s.frecuencia])), dato("Cobertura", `${nombrePeriodo(con[0][0])} a ${nombrePeriodo(r.periodo)}, ${numero(con.length, 0)} datos`),
-    dato("Actualizado", fecha(s.actualizado)), dato("Última consulta", fecha(s.consultado)), ...(s.nota ? [dato("Nota", s.nota)] : []));
+    dato("Actualizado", fecha(s.actualizado)), dato("Última consulta", fecha(s.consultado)), ...(s.proximo ? [dato("Próximo dato previsto", `${fecha(s.proximo.fecha)}, con ${nombrePeriodo(s.proximo.periodo, true)}`)] : []), ...(s.nota ? [dato("Nota", s.nota)] : []));
 
   // Últimos datos con sus variaciones.
   const [vp, va] = ["var_previa", "var_anual"].map((m) => transformar(s, m)?.datosT ?? s.datos.map(([p]) => [p, null])), cuantos = 12, idx = s.datos.map((_, i) => i).filter((i) => s.datos[i][1] !== null).slice(-cuantos).reverse(), signo = (v) => (v === null ? "" : conSigno(v, s.tipo === "nivel" || s.tipo === "indice" ? 1 : decimales(s))), u = s.tipo === "nivel" || s.tipo === "indice" ? "%" : s.dif;

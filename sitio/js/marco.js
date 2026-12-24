@@ -14,7 +14,7 @@ export function datos(ruta) {
 export const serie = async (id) => {
   const [s, c] = await Promise.all([datos(`series/${id}.json`), datos("catalogo.json")]);
   const ficha = c.series.find((x) => x.id === id);
-  return { ...s, atraso: ficha?.atraso, consultado: ficha?.consultado, flujo: ficha?.flujo };
+  return { ...s, atraso: ficha?.atraso, consultado: ficha?.consultado, flujo: ficha?.flujo, proximo: ficha?.proximo };
 };
 export const $ = (q) => document.querySelector(q);
 export const color = (sector) => `var(--${sector})`;

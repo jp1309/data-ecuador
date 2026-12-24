@@ -66,7 +66,15 @@
           <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto y de vehículos nuevos, desde 2018.</li>
         </ul>
         <h2>Actualización y validación</h2>
-        <p>El proceso está diseñado para correr una vez al día. Antes de reemplazar una serie se comprueba que:</p>
+        <p>El proceso corre una vez al día, pero solo consulta lo que puede haber cambiado:</p>
+        <ul>
+          <li><strong>Datos diarios</strong> (riesgo país, bonos, crudo, oro y producción petrolera): todos los días.</li>
+          <li><strong>Datos semanales</strong> (reservas, depósitos y crédito): desde la fecha prevista de cada reporte.</li>
+          <li><strong>Datos mensuales y trimestrales:</strong> desde el día que fija el calendario del BCE y hasta que el dato aparece. Los que no están en ese calendario se consultan lunes y jueves, a partir de su plazo habitual.</li>
+          <li><strong>Datos anuales:</strong> una vez por semana.</li>
+          <li><strong>Revisión completa:</strong> los domingos se consulta todo, porque las fuentes corrigen cifras ya publicadas.</li>
+        </ul>
+        <p>Antes de reemplazar una serie se comprueba que:</p>
         <ul>
           <li>los periodos sean válidos, estén en orden, no se repitan y no sean futuros;</li>
           <li>los valores sean numéricos y estén en un rango posible;</li>
