@@ -16,9 +16,10 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 2. Cada cifra lleva fuente, periodo y fecha de actualización.
 3. Cada descarga se valida antes de reemplazar la anterior (`descarga/validar.py`). Si una fuente falla, se conserva el último dato válido y se avisa en pantalla.
 4. Los servidores públicos se consultan con pausas (`descarga/red.py`) y nunca en paralelo.
-5. Los archivos crudos del Servicio de Rentas Internas (SRI) pesan más de 80 MB: se agregan al vuelo y no se suben al repositorio.
-6. No se publican nombres ni correos de funcionarios que aparecen en el calendario del Banco Central del Ecuador (BCE).
-7. La lectura de BCEData está aislada en `descarga/bcedata.py`, con pruebas. Es un servicio sin documentación pública y puede cambiar.
+5. Cada dato se consulta según su frecuencia (`descarga/agenda.py`): lo diario cada día; lo semanal, mensual y trimestral en sus fechas; todo los domingos, para captar revisiones. No pedir a diario lo que no cambia a diario.
+6. Los archivos crudos del Servicio de Rentas Internas (SRI) pesan más de 80 MB: se agregan al vuelo y no se suben al repositorio.
+7. No se publican nombres ni correos de funcionarios que aparecen en el calendario del Banco Central del Ecuador (BCE).
+8. La lectura de BCEData está aislada en `descarga/bcedata.py`, con pruebas. Es un servicio sin documentación pública y puede cambiar.
 
 ## Reglas de presentación
 

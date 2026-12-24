@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       fuentes:
-        description: "Fuentes separadas por espacios (vacío = todas): bcedata semanal indicadores imaec inec sri calendario"
+        description: "Vacío = lo que toca hoy según la agenda. 'todo' = todas. O nombres separados por espacios: bcedata semanal indicadores imaec inec sri calendario"
         required: false
 permissions:
   contents: write

@@ -1,15 +1,20 @@
 """Actualización completa: descarga cada fuente, valida, publica lo válido y registra lo que falló.
 
-Uso: python -m descarga.actualizar [bcedata semanal indicadores imaec inec sri calendario]
-Sin argumentos consulta todo. El código de salida es 0 aunque falle una fuente: el sitio sigue
-mostrando el último dato válido y lo avisa. Es 1 solo si no se pudo leer ninguna.
+Uso: python -m descarga.actualizar          consulta lo que toca hoy según descarga/agenda.py
+     python -m descarga.actualizar todo     consulta todas las fuentes
+     python -m descarga.actualizar bcedata semanal indicadores imaec inec sri calendario   solo esas, completas
+     python -m descarga.actualizar plan     muestra qué toca hoy, sin consultar
+     python -m descarga.actualizar indices  rehace los índices, sin consultar
+El código de salida es 0 aunque falle una fuente: el sitio sigue mostrando el último dato válido y lo
+avisa. Es 1 solo si no se pudo leer ninguna.
 """
 from __future__ import annotations
 
 import sys
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
-from . import almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
+from . import agenda, almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
 from .catalogo import (AMBITOS, BCE, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
                        SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
@@ -51,7 +56,24 @@ def es_flujo(s: dict) -> bool:
 
 class Registro:
     def __init__(self, hoy: date):
-        self.hoy, self.problemas, self.validas, self.reglas = hoy, {}, {}, {}
+        self.hoy, self.problemas, self.validas = hoy, {}, {}
+        self.unidades: set[str] | None = None  # None: consultar todo
+        self.fallidas: set[str] = set()
+
+    def toca(self, unidad: str) -> bool:
+        return self.unidades is None or unidad in self.unidades
+
+    @contextmanager
+    def consultando(self, unidad: str):
+        """Anota la unidad como fallida si algo sale mal, para repetirla mañana."""
+        fuente = unidad.split(":")[0]
+        antes = len(self.problemas.get(fuente, []))
+        try:
+            yield
+        except Exception as e:  # una fuente rota no debe impedir que se publiquen las demás
+            self.fallo(fuente, str(e) if isinstance(e, ErrorDeFuente) else f"{type(e).__name__}: {e}")
+        if len(self.problemas.get(fuente, [])) > antes:
+            self.fallidas.add(unidad)
 
     def fallo(self, fuente: str, texto: str) -> None:
         self.problemas.setdefault(fuente, []).append(texto)
@@ -69,36 +91,47 @@ class Registro:
             self.validas[serie["id"]] = self.hoy.isoformat()
 
 
+def unidad_cuadro(c: dict) -> str:
+    return f"bcedata:{c['grupo']}:{c['frecuencia']}:{c['unidad_bce'][:24]}"
+
+
 def series_bcedata(reg: Registro) -> None:
     estructuras: dict[int, dict] = {}
     for c in CUADROS:
-        g = c["grupo"]
-        try:
-            if g not in estructuras:
-                estructuras[g] = bcedata.estructura(g)
-            datos = bcedata.cuadro(g, c["frecuencia"], c["unidad_bce"], estructuras[g])
-        except ErrorDeFuente as e:
-            reg.fallo("bcedata", f"cuadro {g}: {e}")
+        if reg.toca(unidad_cuadro(c)):
+            with reg.consultando(unidad_cuadro(c)):
+                _cuadro_bcedata(reg, c, estructuras)
+
+
+def _cuadro_bcedata(reg: Registro, c: dict, estructuras: dict[int, dict]) -> None:
+    g, f = c["grupo"], c.get("escala", 1)
+    try:
+        if g not in estructuras:
+            estructuras[g] = bcedata.estructura(g)
+        datos = bcedata.cuadro(g, c["frecuencia"], c["unidad_bce"], estructuras[g])
+    except ErrorDeFuente as e:
+        raise ErrorDeFuente(f"cuadro {g}: {e}") from e
+    titulo = " ".join(estructuras[g]["context"].get("nom_alias_grupo", "").split())
+    for x in c["series"]:
+        d = datos.get(x["numero"])
+        if d is None or not bcedata.normalizar(d["etiqueta"]).startswith(bcedata.normalizar(x["etiqueta"])) \
+                or bcedata.normalizar(x.get("ruta", "")) not in bcedata.normalizar(d["ruta"]):
+            reg.fallo("bcedata", f"cuadro {g}: la serie {x['numero']} ya no es {x['etiqueta']!r}")
             continue
-        titulo = " ".join(estructuras[g]["context"].get("nom_alias_grupo", "").split())
-        for x in c["series"]:
-            d = datos.get(x["numero"])
-            if d is None or not bcedata.normalizar(d["etiqueta"]).startswith(bcedata.normalizar(x["etiqueta"])) \
-                    or bcedata.normalizar(x.get("ruta", "")) not in bcedata.normalizar(d["ruta"]):
-                reg.fallo("bcedata", f"cuadro {g}: la serie {x['numero']} ya no es {x['etiqueta']!r}")
-                continue
-            f = c.get("escala", 1)
-            serie = {k: x.get(k, c.get(k)) for k in ("id", "nombre", "corto", "unidad", "tipo", "dif", "nota")}
-            reg.guardar("bcedata", {**serie, "nota": serie["nota"] or "", "sector": c["sector"], "frecuencia": bcedata.FRECUENCIAS[c["frecuencia"]],
-                                    "fuente": BCE, "fuente_url": bcedata.PORTAL, "cuadro": titulo,
-                                    "datos": [[p, None if v is None else v * f] for p, v in d["datos"]]}, rango=c.get("rango"))
+        serie = {k: x.get(k, c.get(k)) for k in ("id", "nombre", "corto", "unidad", "tipo", "dif", "nota")}
+        reg.guardar("bcedata", {**serie, "nota": serie["nota"] or "", "sector": c["sector"], "frecuencia": bcedata.FRECUENCIAS[c["frecuencia"]],
+                                "fuente": BCE, "fuente_url": bcedata.PORTAL, "cuadro": titulo,
+                                "datos": [[p, None if v is None else v * f] for p, v in d["datos"]]}, rango=c.get("rango"))
 
 
 def series_inec(reg: Registro) -> None:
-    try:
-        series_inec_trimestral(reg)
-    except ErrorDeFuente as e:
-        reg.fallo("inec", str(e))
+    for unidad, tarea in (("inec:trimestral", series_inec_trimestral), ("inec:mensual", series_inec_mensual)):
+        if reg.toca(unidad):
+            with reg.consultando(unidad):
+                tarea(reg)
+
+
+def series_inec_mensual(reg: Registro) -> None:
     datos, pagina = inec.empleo(reg.hoy)
     for clave, nombre in EMPLEO.items():
         for ambito, texto in AMBITOS.items():
@@ -140,18 +173,16 @@ def series_indicadores(reg: Registro) -> None:
     for x in INDICADORES:
         grupos.setdefault((x["archivo"], x["frecuencia"]), []).append(x)
     for (archivo, frecuencia), lista in grupos.items():
-        for x in lista:
-            x.setdefault("medida", "")
-        try:
-            datos = indicadores.descargar(archivo, lista, frecuencia)
-        except ErrorDeFuente as e:
-            reg.fallo("indicadores", str(e))
+        unidad = f"indicadores:{archivo}:{frecuencia}"
+        if not reg.toca(unidad):
             continue
-        for x in lista:
-            f = x.get("escala", 1)
-            reg.guardar("indicadores", {**{k: x.get(k) for k in ("id", "nombre", "corto", "unidad", "tipo", "dif", "sector", "frecuencia")}, "nota": x.get("nota", ""),
-                                        "fuente": BCE, "fuente_url": indicadores.PORTAL, "cuadro": f"Series de datos de la portada, {x['indicador']}",
-                                        "datos": [[p, v * f] for p, v in datos[x["id"]]]}, rango=x.get("rango"))
+        with reg.consultando(unidad):
+            datos = indicadores.descargar(archivo, lista, frecuencia)
+            for x in lista:
+                f = x.get("escala", 1)
+                reg.guardar("indicadores", {**{k: x.get(k) for k in ("id", "nombre", "corto", "unidad", "tipo", "dif", "sector", "frecuencia")}, "nota": x.get("nota", ""),
+                                            "fuente": BCE, "fuente_url": indicadores.PORTAL, "cuadro": f"Series de datos de la portada, {x['indicador']}",
+                                            "datos": [[p, v * f] for p, v in datos[x["id"]]]}, rango=x.get("rango"))
 
 
 def series_imaec(reg: Registro) -> None:
@@ -164,16 +195,22 @@ def series_imaec(reg: Registro) -> None:
 
 
 def series_sri(reg: Registro) -> None:
-    for cual, conceptos in SRI.items():
-        datos = sri.actualizar(cual, reg.hoy)
-        dinero = cual == "recaudacion"
-        for clave, (id_, nombre, corto) in conceptos.items():
-            reg.guardar("sri", {"id": id_, "nombre": nombre, "corto": corto, "unidad": MUSD if dinero else "vehículos", "tipo": "nivel", "dif": None,
-                                "sector": "fiscal" if dinero else "actividad", "frecuencia": "M", "fuente": "Servicio de Rentas Internas (SRI)", "fuente_url": sri.PORTAL,
-                                "cuadro": "Recaudación por impuesto, datos abiertos" if dinero else "Vehículos nuevos, datos abiertos",
-                                "nota": ("Suma de los valores del archivo de datos abiertos. El total incluye multas, intereses, contribuciones y otros conceptos, y puede diferir de la recaudación que el SRI comunica."
-                                         if dinero else "Vehículos distintos, contados en el mes de su primera fecha de proceso. El archivo repite un vehículo cuando su trámite tiene varias fechas."),
-                                "datos": [[p, v / 1e6 if dinero else v] for p, v in datos[clave]]}, rango=(0, 1e6))
+    for cual in SRI:
+        if reg.toca(f"sri:{cual}"):
+            with reg.consultando(f"sri:{cual}"):
+                _archivos_sri(reg, cual)
+
+
+def _archivos_sri(reg: Registro, cual: str) -> None:
+    datos, conceptos = sri.actualizar(cual, reg.hoy), SRI[cual]
+    dinero = cual == "recaudacion"
+    for clave, (id_, nombre, corto) in conceptos.items():
+        reg.guardar("sri", {"id": id_, "nombre": nombre, "corto": corto, "unidad": MUSD if dinero else "vehículos", "tipo": "nivel", "dif": None,
+                            "sector": "fiscal" if dinero else "actividad", "frecuencia": "M", "fuente": "Servicio de Rentas Internas (SRI)", "fuente_url": sri.PORTAL,
+                            "cuadro": "Recaudación por impuesto, datos abiertos" if dinero else "Vehículos nuevos, datos abiertos",
+                            "nota": ("Suma de los valores del archivo de datos abiertos. El total incluye multas, intereses, contribuciones y otros conceptos, y puede diferir de la recaudación que el SRI comunica."
+                                     if dinero else "Vehículos distintos, contados en el mes de su primera fecha de proceso. El archivo repite un vehículo cuando su trámite tiene varias fechas."),
+                            "datos": [[p, v / 1e6 if dinero else v] for p, v in datos[clave]]}, rango=(0, 1e6))
 
 
 def esperado(eventos: list[dict], publicacion: str, frecuencia: str, hoy: date) -> dict | None:
@@ -211,6 +248,44 @@ def reglas() -> dict[str, tuple[str | None, int]]:
     return r
 
 
+def unidades() -> dict[str, dict]:
+    """Lo mínimo que se puede consultar por separado: su frecuencia, su publicación en el calendario y sus series."""
+    u: dict[str, dict] = {}
+    for c in CUADROS:  # un mismo cuadro puede aparecer en varias entradas del catálogo
+        x = u.setdefault(unidad_cuadro(c), dict(frecuencia=bcedata.FRECUENCIAS[c["frecuencia"]], publicacion=None, ids=[]))
+        x["publicacion"] = x["publicacion"] or c.get("publicacion")
+        x["ids"] += [s["id"] for s in c["series"]]
+    for x in INDICADORES:
+        u.setdefault(f"indicadores:{x['archivo']}:{x['frecuencia']}", dict(frecuencia=x["frecuencia"], publicacion=x.get("publicacion"), ids=[]))["ids"].append(x["id"])
+    u["semanal"] = dict(frecuencia="S", publicacion="Reporte de Datos Monetario Semanal", ids=["reservas"], desde=1)
+    u["imaec"] = dict(frecuencia="M", publicacion="Reporte del IMAEc", ids=[x[1] for x in IMAEC])
+    u["inec:mensual"] = dict(frecuencia="M", publicacion=None, ids=[f"{k}-{a}" for k in EMPLEO for a in AMBITOS], desde=15)
+    u["inec:trimestral"] = dict(frecuencia="T", publicacion=None, ids=[f"{k}-{d}-t" for k in EMPLEO_T for d in DOMINIOS])
+    u |= {f"sri:{cual}": dict(frecuencia="M", publicacion=None, ids=[v[0] for v in conceptos.values()]) for cual, conceptos in SRI.items()}
+    return u
+
+
+def plan(hoy: date) -> dict[str, str]:
+    """{unidad: motivo} de lo que toca consultar hoy."""
+    eventos = (almacen.leer("calendario.json") or {}).get("eventos", [])
+    fichas = {x["id"]: x for x in (almacen.leer("catalogo.json") or {}).get("series", [])}
+    estado = almacen.leer("estado.json") or {}
+    salida, plazos = {}, reglas()
+    for unidad, u in unidades().items():
+        f = [fichas[i] for i in u["ids"] if i in fichas]
+        completa = len(f) == len(u["ids"])
+        ultimo = max((d[0] for x in f for d in x["ultimos"] if d[1] is not None), key=periodos.fin, default=None)
+        motivo = agenda.toca(hoy, frecuencia=u["frecuencia"], ultimo=ultimo if completa else None, consulta=min((x["consultado"] for x in f), default=None),
+                             publicacion=u["publicacion"], eventos=eventos, desde=u.get("desde"), minimo=min(plazos[i][1] for i in u["ids"]) // 2, fallida=unidad in estado.get("fallidas", []))
+        if motivo:
+            salida[unidad] = motivo
+    valida = next((x["ultima_valida"] for x in estado.get("fuentes", []) if x["id"] == "calendario"), None)
+    agotado = not eventos or eventos[-1]["fecha"] < (hoy + timedelta(days=7)).isoformat()
+    if not valida or "calendario" in estado.get("fallidas", []) or hoy.weekday() == agenda.REVISION or (agotado and hoy.weekday() in agenda.INTERMEDIOS):
+        salida["calendario"] = "busca el calendario del año siguiente" if agotado else "revisión semanal"
+    return salida
+
+
 def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     """Reconstruye catálogo, portada, sectores y estado a partir de lo que quedó publicado."""
     eventos = (almacen.leer("calendario.json") or {}).get("eventos", [])
@@ -225,6 +300,7 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
         ficha = {k: v for k, v in serie.items() if k != "datos"}
         ficha |= {"flujo": es_flujo(serie), "desde": con_dato[0][0], "n": len(con_dato), "ultimos": serie["datos"][-2:],
                   "consultado": reg.validas.get(id_) or previo.get(id_, {}).get("consultado") or serie["actualizado"],
+                  "proximo": agenda.proximo(con_dato[-1][0], serie["frecuencia"], publicacion, eventos),
                   "atraso": atraso(con_dato[-1][0], serie["frecuencia"], reg.hoy, eventos, publicacion, rezago)}
         fichas.append(ficha)
     por_id = {f["id"]: f for f in fichas}
@@ -245,37 +321,58 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     fuentes = []
     for clave, (nombre, url) in FUENTES.items():
         ant = anterior.get(clave, {})
-        if clave not in consultadas:
+        if clave not in consultadas:  # hoy no tocaba: sigue vigente lo que se supo la última vez
             fuentes.append({"id": clave, "nombre": nombre, "url": url, **{k: ant.get(k) for k in ("estado", "ultima_valida", "detalle")}})
             continue
         problemas = reg.problemas.get(clave, [])
         alguna = clave == "calendario" and not problemas or any(por_id[i]["origen"] == clave for i in reg.validas if i in por_id)
         fuentes.append({"id": clave, "nombre": nombre, "url": url, "estado": "ok" if not problemas else "parcial" if alguna else "fallo",
                         "ultima_valida": reg.hoy.isoformat() if alguna else ant.get("ultima_valida"), "detalle": problemas[:12]})
-    almacen.escribir("estado.json", {"generado": datetime.now(ECUADOR).isoformat(timespec="minutes"), "fuentes": fuentes})
+    previo_estado = almacen.leer("estado.json") or {}
+    if not consultadas and previo_estado:
+        return  # solo se rehicieron los índices: no hubo consulta que anotar
+    previas = set(previo_estado.get("fallidas", []))
+    intentadas = set(unidades()) | {"calendario"} if reg.unidades is None else reg.unidades
+    pendientes = {x for x in previas if x.split(":")[0] not in consultadas or x not in intentadas} | reg.fallidas
+    almacen.escribir("estado.json", {"generado": datetime.now(ECUADOR).isoformat(timespec="minutes"), "consultadas": len([x for x in intentadas if x.split(":")[0] in consultadas]),
+                                     "unidades": len(unidades()) + 1, "fallidas": sorted(pendientes), "fuentes": fuentes})
 
 
 def main(pedidas: list[str]) -> int:
     hoy = datetime.now(ECUADOR).date()
     reg = Registro(hoy)
-    consultadas = pedidas or list(FUENTES)
-    tareas = {"bcedata": series_bcedata, "semanal": series_semanales, "indicadores": series_indicadores, "imaec": series_imaec,
-              "inec": series_inec, "sri": series_sri}
+    if pedidas in ([], ["plan"]):
+        motivos = plan(hoy)
+        reg.unidades = set(motivos)
+        todas = len(unidades()) + 1
+        print(f"Hoy tocan {len(motivos)} de {todas} consultas:")
+        for motivo in sorted(set(motivos.values())):
+            print(f"  {motivo}: {', '.join(u for u, m in motivos.items() if m == motivo)}")
+        if pedidas:
+            return 0
+        consultadas = sorted({u.split(":")[0] for u in motivos})
+    elif pedidas == ["indices"]:
+        consultadas = []
+    else:
+        consultadas = list(FUENTES) if pedidas == ["todo"] else pedidas
+        if desconocidas := set(consultadas) - set(FUENTES):
+            print(f"Fuentes desconocidas: {', '.join(sorted(desconocidas))}. Use: {', '.join(FUENTES)}")
+            return 2
     if "calendario" in consultadas:
-        try:
+        with reg.consultando("calendario"):
             almacen.escribir("calendario.json", {"eventos": calendario.descargar()})
-        except (ErrorDeFuente, ValueError, KeyError) as e:
-            reg.fallo("calendario", str(e))
+    tareas = {"bcedata": series_bcedata, "indicadores": series_indicadores, "inec": series_inec, "sri": series_sri}
     for clave, tarea in tareas.items():
         if clave in consultadas:
-            try:
+            tarea(reg)
+    for clave, tarea in (("semanal", series_semanales), ("imaec", series_imaec)):
+        if clave in consultadas:
+            with reg.consultando(clave):
                 tarea(reg)
-            except Exception as e:  # una fuente rota no debe impedir que se publiquen las demás
-                reg.fallo(clave, f"{type(e).__name__}: {e}" if not isinstance(e, ErrorDeFuente) else str(e))
-    if consultadas != ["indices"]:
+    if consultadas:
         print(f"{len(reg.validas)} series válidas; problemas: { {k: len(v) for k, v in reg.problemas.items()} or 'ninguno'}")
     publicar_indices(reg, consultadas)
-    return 1 if consultadas != ["indices"] and set(reg.problemas) >= set(consultadas) and not reg.validas else 0
+    return 1 if consultadas and set(reg.problemas) >= set(consultadas) and not reg.validas else 0
 
 
 if __name__ == "__main__":

@@ -20,7 +20,13 @@ pip install -r requirements.txt
 python3 -m descarga.actualizar
 ```
 
-Para una sola fuente, agregue su nombre: `bcedata`, `semanal`, `indicadores`, `imaec`, `inec`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
+Consulta solo lo que toca hoy según la frecuencia de cada dato (`descarga/agenda.py`). Para ver qué toca sin consultar nada:
+
+```bash
+python3 -m descarga.actualizar plan
+```
+
+Para consultar todo, use `todo` en lugar de `plan`. Para una sola fuente, use su nombre: `bcedata`, `semanal`, `indicadores`, `imaec`, `inec`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
 
 ## Pruebas
 
@@ -46,7 +52,7 @@ Las fuentes y sus problemas conocidos están en [INVENTARIO_FUENTES.md](INVENTAR
 ## Automatización
 
 - **Pruebas:** corren en cada pull request.
-- **Actualizar datos:** todos los días a las 17:37 de Ecuador, cuando el código esté en la rama principal. También se puede ejecutar a mano.
+- **Actualizar datos:** todos los días a las 17:37 de Ecuador. Consulta lo diario cada día, lo semanal, mensual y trimestral en sus fechas, y todo los domingos. También se puede ejecutar a mano.
 - **Publicar sitio:** apagado. Se activa con la variable de repositorio `PUBLICAR_SITIO` en `si` y GitHub Pages con origen "GitHub Actions".
 
 La tipografía Archivo se distribuye con la licencia incluida en `sitio/fuentes/`.
