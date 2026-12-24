@@ -58,3 +58,11 @@ def test_toda_serie_pertenece_a_una_consulta():
     from descarga.catalogo import SEMANAL
     assert semanales == {x for v in SEMANAL.values() for x in v[:2] if x}
     assert len(plan(DOM)) >= len(unidades())  # el domingo se revisa todo
+
+
+def test_los_flujos_de_github_son_validos():
+    yaml = pytest.importorskip("yaml")
+    from pathlib import Path
+    for f in (Path(__file__).parent.parent / ".github" / "workflows").glob("*.yml"):
+        d = yaml.safe_load(f.read_text(encoding="utf-8"))
+        assert d["jobs"] and "workflow_dispatch" in d[True], f.name  # YAML lee la clave "on" como True
