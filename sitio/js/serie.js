@@ -1,6 +1,6 @@
 // Ficha de una serie: valor, gráfico con filtro de tiempo, estadísticas, datos recientes y series cercanas.
 import { empalmeVisible, html, navegador, temporal } from "./grafico.js";
-import { $, avisoAtraso, color, datos, descargar, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto } from "./marco.js";
+import { $, avisoAtraso, cambios, color, datos, descargar, fallo, fecha, fichaUrl, inicial, lista, serie, valorTexto } from "./marco.js";
 import { FRECUENCIAS, admite, cambio, conSigno, cruza, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, limites, recortar } from "./tiempo.js";
 
@@ -21,7 +21,7 @@ try {
   pintarSeguir(lista.leer().includes(s.id));
   $("#acciones").replaceChildren(seguir, html("a", { clase: "boton claro", href: `explorador.html?s=${s.id}` }, "Comparar"));
   $("#cifra").replaceChildren(html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
-    html("div", {}, html("p", { clase: "unidad" }, `${inicial(s.unidad)}. ${inicial(nombrePeriodo(r.periodo, true))} `, avisoAtraso(s)), html("ul", { clase: "cambios" }, ...r.comparaciones.map((c) => lineaCambio(s, c)))));
+    html("div", {}, html("p", { clase: "unidad" }, `${inicial(s.unidad)}. ${inicial(nombrePeriodo(r.periodo, true))} `, avisoAtraso(s)), cambios(s, r.comparaciones)));
 
   const estado = { modo: admite[url.get("modo")]?.(s) ? url.get("modo") : "nivel", rango: { clave: CLAVES[s.frecuencia].includes(url.get("r")) ? url.get("r") : { D: "1A", S: "1A", M: "5A", T: "5A", A: "TODO" }[s.frecuencia] } };
   let t = transformar(s, estado.modo);

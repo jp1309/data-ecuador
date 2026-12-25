@@ -227,7 +227,7 @@ export function comparacion(caja, filas, color, op = {}) {
     const dec = Math.max(...filas.map((f) => Math.abs(f.valor))) >= 1000 ? 0 : Math.max(1, ...filas.map((f) => decimales(f.serie))), textos = filas.map((f) => numero(f.valor, dec)), vA = Math.max(...textos.map((t) => t.length)) * 7.4 + 12;
     const todos = filas.flatMap((f) => [f.valor, f.antes ?? 0]), min = Math.min(0, ...todos), max = Math.max(0, ...todos);
     const izq = nombreA + 4, der = vA + 4; // los valores van en una columna a la derecha: nunca chocan con barras ni marcas
-    const svg = nodo("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": op.etiqueta });
+    const svg = nodo("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "group", "aria-label": op.etiqueta }); // grupo de enlaces, no imagen: cada fila se puede leer
     filas.forEach((f, i) => {
       const x0 = Math.floor(i / porCol) * (ancho + hueco), X = (v) => x0 + izq + ((v - min) / (max - min || 1)) * (ancho - izq - der);
       const cy = y0 + (i % porCol + 0.5) * paso, a = X(Math.min(0, f.valor)), b = X(Math.max(0, f.valor)), m = f.antes == null ? null : X(f.antes);
