@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from descarga.actualizar import reglas
-from descarga.catalogo import CINTA, MAPA, PANELES, PORTADA
+from descarga.catalogo import BUSCADAS, CINTA, MAPA, PANELES, PORTADA
 from descarga.validar import validar
 
 SITIO = Path(__file__).resolve().parent.parent / "sitio"
@@ -31,6 +31,7 @@ def test_cada_serie_es_valida_y_lleva_su_ficha():
 def test_portada_y_paneles_usan_series_existentes():
     ids = set(reglas())
     assert {x for _, g in PORTADA for i, _, a, _ in g for x in (i, a) if x != "suma12"} <= ids
+    assert set(BUSCADAS) <= ids
     assert {i for ps in PANELES.values() for p in ps for i in p["series"]} <= ids
     assert {i for i, _ in CINTA} | {i for _, g in MAPA for i in g} <= ids
     assert all(s["flujo"] for g in leer("mapa.json")["grupos"] for s in g["series"])  # nunca se suman saldos

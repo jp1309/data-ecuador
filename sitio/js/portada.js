@@ -1,5 +1,5 @@
 import { conVacios, empalmeVisible, html, temporal } from "./grafico.js";
-import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto, vigencia } from "./marco.js";
+import { $, avisoAtraso, cambios, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto, vigencia } from "./marco.js";
 import { decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, recortar } from "./tiempo.js";
 
@@ -18,7 +18,7 @@ function indicador({ titulo, serie: s, apoyo }) {
   return html("article", { clase: "indicador", style: `--color:${color(s.sector)}` },
     html("h3", {}, html("a", { href: fichaUrl(s.id) }, titulo)), html("p", { clase: "unidad" }, `${inicial(s.unidad)}.`), vigencia([s]),
     html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
-    html("ul", { clase: "cambios" }, ...r.comparaciones.map((c) => lineaCambio(s, c))),
+    cambios(s, r.comparaciones),
     html("p", { clase: "apoyo" }, u ? [html("a", { href: fichaUrl(otra.id) + (apoyo.modo ? `&modo=${apoyo.modo}` : "") }, apoyo.titulo), `, ${nombrePeriodo(u.periodo)}: `, html("strong", {}, numero(u.valor, Math.abs(u.valor) >= 1000 ? 0 : decimales(otra)) + (otra.unidad.startsWith("%") ? " %" : ""))] : ""),
     caja, html("p", { clase: "pie" }, `Fuente: ${s.fuente}. Actualizado: ${fecha(s.actualizado)}. `, nota, avisoAtraso(s)));
 }

@@ -1,5 +1,6 @@
 import { html, temporal } from "./grafico.js";
-import { $, PALETA, buscar, color, datos, descargar, avisoVacios, fallo, inicial, pieFuente, serie, tabla, valorTexto, vigencia } from "./marco.js";
+import { consultar } from "./buscador.js";
+import { $, PALETA, avisoBusqueda, color, datos, descargar, avisoVacios, fallo, inicial, pieFuente, serie, sinResultados, tabla, valorTexto, vigencia } from "./marco.js";
 import { FRECUENCIAS, admite, fechaFin, fechaInicio, nombrePeriodo, transformar, ultimo } from "./series.js";
 import { RANGOS, control, eligeMes, limites, recortar } from "./tiempo.js";
 
@@ -26,10 +27,10 @@ function alternar(id) {
 }
 function listar() {
   const texto = $("#busca").value.trim(), sector = $("#sector").value, base = catalogo.filter((s) => !sector || s.sector === sector);
-  const r = texto ? buscar(base, texto, nombres) : base;
+  const { series: r, corregido } = texto ? consultar(base, texto, nombres) : { series: base, corregido: null };
   $("#cuenta").textContent = `${r.length} ${r.length === 1 ? "serie" : "series"}`;
-  $("#resultados").replaceChildren(...(r.length ? r.map((s) => html("button", { type: "button", style: `--color:${color(s.sector)}`, "aria-pressed": String(estado.ids.includes(s.id)), onclick: () => alternar(s.id) },
-    html("span", {}, s.nombre), html("small", {}, `${s.unidad}. Frecuencia ${FRECUENCIAS[s.frecuencia]}, hasta ${nombrePeriodo(ultimo(s.ultimos)?.periodo ?? s.desde)}`))) : [html("p", {}, "Ninguna serie coincide. Pruebe con otra palabra o elija todos los sectores.")]));
+  $("#resultados").replaceChildren(...avisoBusqueda(corregido, "p"), ...(r.length ? r.map((s) => html("button", { type: "button", style: `--color:${color(s.sector)}`, "aria-pressed": String(estado.ids.includes(s.id)), onclick: () => alternar(s.id) },
+    html("span", {}, s.nombre), html("small", {}, `${s.unidad}. Frecuencia ${FRECUENCIAS[s.frecuencia]}, hasta ${nombrePeriodo(ultimo(s.ultimos)?.periodo ?? s.desde)}`))) : [html("p", {}, sinResultados(texto), sector ? " También puede elegir todos los sectores." : "")]));
 }
 
 /** Meses, trimestres y años se alinean por la fecha: la base de cada serie es su periodo que contiene la fecha elegida. */

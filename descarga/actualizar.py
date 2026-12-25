@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
 from . import agenda, almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
-from .catalogo import (AMBITOS, BCE, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
+from .catalogo import (AMBITOS, BCE, BUSCADAS, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
                        SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
 
@@ -54,6 +54,8 @@ def es_flujo(s: dict) -> bool:
     return s["frecuencia"] in "MT" and s["unidad"] in (MUSD, "vehículos", "miles de barriles", "miles de toneladas métricas") and not s["id"].startswith(EXISTENCIAS)
 
 
+# Orden en el buscador: 2, series de la portada; 1, sus series de apoyo y las más buscadas de cada tema.
+DESTACADAS = {x: 1 for x in [*BUSCADAS, *(i for i, _ in CINTA), *(a for _, g in PORTADA for _, _, a, _ in g if a != "suma12")]} | {i: 2 for _, g in PORTADA for i, *_ in g}
 HISTORIA = almacen.leer("historia.json", semanal.ESTADO) or {}
 
 
@@ -306,6 +308,8 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
         completas[id_] = serie
         con_dato = [d for d in serie["datos"] if d[1] is not None]
         ficha = {k: v for k, v in serie.items() if k != "datos"}
+        if id_ in DESTACADAS:
+            ficha["destacada"] = DESTACADAS[id_]
         ficha |= {"flujo": es_flujo(serie), "desde": con_dato[0][0], "n": len(con_dato), "ultimos": serie["datos"][-2:],
                   "consultado": reg.validas.get(id_) or previo.get(id_, {}).get("consultado") or serie["actualizado"],
                   "proximo": agenda.proximo(con_dato[-1][0], serie["frecuencia"], publicacion, eventos),

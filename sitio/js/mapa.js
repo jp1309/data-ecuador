@@ -14,15 +14,13 @@ try {
     const suma = new Map(sumaMovil(s)), v12 = new Map(transformar({ ...s, flujo: true }, "var_suma12").datosT), v1 = new Map(transformar(s, "var_anual").datosT);
     return { s, grupo: g.nombre, suma, medidas: { var_suma12: v12, var_anual: v1 } };
   }));
-  const ultimoMes = filas.map((f) => ultimo(f.s.datos).periodo).sort().at(-1);
-  // El mapa termina en el último mes con al menos la mitad de las series, para no abrir con columnas casi vacías.
-  const cierre = () => { let p = ultimoMes; while (filas.filter((f) => f.medidas.var_suma12.get(p) != null).length < filas.length / 2) p = desplazar(p, -1); return p; };
+  const ultimoMes = filas.map((f) => ultimo(f.s.datos).periodo).sort().at(-1); // la última columna y el "Hasta" del selector son el mismo mes
   let medida = "var_suma12", grupo = "", rango = { clave: "2A" };
   $("#grupo").append(...grupos.map((g) => html("option", { value: g.nombre }, g.nombre)));
 
   const globo = $("#detalle");
   function meses(todas = false) {
-    const [t0, t1] = todas ? [-Infinity, Infinity] : limites(rango, fechaFin(cierre())), r = [];
+    const [t0, t1] = todas ? [-Infinity, Infinity] : limites(rango, fechaFin(ultimoMes)), r = [];
     let primero = filas.flatMap((f) => [...f.medidas[medida]].filter((d) => d[1] !== null).map((d) => d[0])).sort()[0];
     for (let p = primero; p <= ultimoMes; p = desplazar(p, 1)) if (fechaFin(p) >= t0 && fechaFin(p) <= t1) r.push(p);
     return r;
@@ -44,7 +42,7 @@ try {
     $("#mapa").scrollLeft = 1e6;
     $("#resumen").textContent = `${medida === "var_suma12" ? "Variación en % de la suma de 12 meses frente a los 12 meses previos" : "Variación en % frente al mismo mes del año anterior"}. ${inicial(nombrePeriodo(m[0], true))} a ${nombrePeriodo(m.at(-1), true)}. ${visibles.length} series.`;
     const todos = meses(true).map((p) => { const v = visibles.map((f) => f.medidas[medida].get(p)).filter((x) => x != null); return [p, v.length >= visibles.length / 2 ? (v.filter((x) => x > 0).length / v.length) * 100 : null]; });
-    const [t0, t1] = limites(rango, fechaFin(cierre())), puntos = todos.filter(([p]) => fechaFin(p) >= t0 && fechaFin(p) <= t1);
+    const [t0, t1] = limites(rango, fechaFin(ultimoMes)), puntos = todos.filter(([p]) => fechaFin(p) >= t0 && fechaFin(p) <= t1);
     temporal($("#difusion"), [{ nombre: "Series con variación positiva", corto: "Positivas", unidad: "% de las series", frecuencia: "M", dec: 0, puntos, color: "var(--acento)" }], { alto: 210, etiqueta: "Porcentaje de series con variación positiva" });
   }
   const nombreCorto = (s) => s.nombre.replace(/^IMAEc, (?=total|no petrolero)/, "IMAEc ").replace(/^IMAEc, |^Operaciones de crédito, |^Recaudación del (?=impuesto)/, "").replace(/, serie original$|, monto del mes$|, total del mes$/, "").replace(/^Recaudación del SRI, total del archivo$/, "Recaudación total del SRI").replace(/^Exportaciones de |^Importaciones de |^Derivados importados, |^Volumen de (?=exp|imp)/, "").replace(/, volumen importado$/, " importado").replace(/^./, (x) => x.toUpperCase());
@@ -64,7 +62,7 @@ try {
   $("#mapa").addEventListener("pointerleave", () => (globo.hidden = true));
   addEventListener("scroll", () => (globo.hidden = true), { passive: true });
 
-  $("#rango").replaceChildren(control({ claves: ["1A", "2A", "3A", "5A", "TODO"], inicial: "2A", min: fechaInicio(filas.flatMap((f) => [...f.medidas.var_anual].filter((d) => d[1] !== null).map((d) => d[0])).sort()[0]), max: fechaFin(cierre()), alCambiar: (r) => { rango = r; pintar(); } }).nodo);
+  $("#rango").replaceChildren(control({ claves: ["1A", "2A", "3A", "5A", "TODO"], inicial: "2A", min: fechaInicio(filas.flatMap((f) => [...f.medidas.var_anual].filter((d) => d[1] !== null).map((d) => d[0])).sort()[0]), max: fechaFin(ultimoMes), alCambiar: (r) => { rango = r; pintar(); } }).nodo);
   $("#grupo").addEventListener("change", (ev) => { grupo = ev.target.value; pintar(); });
   document.querySelectorAll("#medida button").forEach((b) => b.addEventListener("click", () => { medida = b.value; document.querySelectorAll("#medida button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); pintar(); }));
   $("#leyenda").replaceChildren(...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => html("li", {}, html("i", { clase: `c${i}` }), { "-4": "−20 o menos", "-3": "−20 a −10", "-2": "−10 a −5", "-1": "−5 a −1", 0: "−1 a 1", 1: "1 a 5", 2: "5 a 10", 3: "10 a 20", 4: "20 o más" }[i])));

@@ -564,6 +564,9 @@ MAPA = [
 CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
          ("produccion-diaria", "Petróleo, miles de barriles"), ("oro-diario", "Oro, USD/onza"), ("sofr-diaria", "Tasa SOFR")]
 
+# Series que el buscador muestra antes cuando varias coinciden, además de las de la portada.
+BUSCADAS = ["vehiculos", "exp-camaron", "exp-banano", "tasa-activa", "remesas", "salario-basico", "deuda-externa", "exportaciones", "importaciones", "inversion-directa", "tipo-cambio-real", "cartera-vencida", "pib-real-pc", "sri-iva"]
+
 # Portada: doce indicadores, uno por cada pregunta básica sobre la economía. Cada uno lleva la medida que mejor
 # se entiende sola y, como apoyo, otra serie o la suma de 12 meses de la misma ("suma12"), que quita la estacionalidad.
 PORTADA = [

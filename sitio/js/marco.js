@@ -1,4 +1,5 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
+import { ausente, consultar } from "./buscador.js";
 import { comparacion, conVacios, empalmeVisible, html, redibujar, temporal } from "./grafico.js";
 import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
 import { extremos, recortar } from "./ventana.js";
@@ -58,6 +59,14 @@ export function lineaCambio(s, c, breve = false) {
   const d = c.unidad === "%" || c.unidad !== s.unidad ? (c.unidad === "%" || decimales(s) !== 2 ? 1 : 2) : decimales(s);
   return html("li", {}, html("i", { "aria-hidden": "true" }, Math.abs(c.valor) < 0.5 * 10 ** -d ? "=" : c.valor > 0 ? "▲" : "▼"),
     html("div", {}, html("strong", {}, `${conSigno(c.valor, d)} ${breve ? c.unidad.replace(/ (porcentuales|básicos)$/, "") : c.unidad}`), breve ? "" : html("span", {}, ` frente a ${nombrePeriodo(c.periodo)}`)));
+}
+
+/** Aviso junto a la cifra cuando el cambio frente al mes anterior se presta a una mala lectura. */
+const cautela = (s) => (s.origen === "inec" ? "Dato de una encuesta: un cambio entre dos periodos puede no ser significativo." : s.flujo && s.frecuencia === "M" && s.tipo !== "indice" ? "Sin ajuste estacional: es mejor comparar con el mismo mes del año anterior." : null);
+/** Comparaciones de la cifra principal. Con cautela, la anual va primero y la del mes anterior pierde peso. */
+export function cambios(s, comparaciones) {
+  const aviso = cautela(s), orden = aviso && comparaciones.length > 1 ? [...comparaciones].sort((a, b) => b.anual - a.anual) : comparaciones;
+  return html("ul", { clase: `cambios${aviso && orden.length > 1 ? " con-aviso" : ""}` }, ...orden.map((c) => lineaCambio(s, c)), aviso && orden.length > 1 ? html("li", { clase: "aviso-dato" }, aviso) : null);
 }
 
 export function tabla(series, puntos) {
@@ -162,16 +171,9 @@ export function fallo(donde, e) {
   donde.replaceChildren(html("p", { clase: "mensaje" }, "No se pudieron cargar los datos. Revise su conexión y vuelva a abrir la página."));
 }
 
+export const sinResultados = (texto) => { const tema = ausente(texto); return tema ? `El portal todavía no incluye datos de ${tema}.` : "Ninguna serie coincide. Pruebe con otra palabra."; };
+export const avisoBusqueda = (corregido, etiqueta) => (corregido ? [html(etiqueta, { clase: "nada", role: "presentation" }, "Se muestran resultados de ", html("strong", {}, corregido), ".")] : []);
 /** Buscador del encabezado: lleva a la ficha de cualquier serie. */
-const limpio = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-export function buscar(series, texto, nombres = {}) {
-  const palabras = limpio(texto).split(/\s+/).filter(Boolean);
-  return series.map((s) => {
-    const nombre = limpio(`${s.nombre} ${s.corto}`), resto = limpio(`${nombres[s.sector] ?? ""} ${s.unidad} ${s.fuente}`);
-    if (!palabras.every((p) => nombre.includes(p) || resto.includes(p))) return null;
-    return [s, palabras.reduce((a, p) => a + (nombre.startsWith(p) ? 4 : nombre.includes(` ${p}`) ? 3 : nombre.includes(p) ? 1 : 0), 0) + ({ D: 0.6, S: 0.4, M: 0.3, T: 0.2, A: 0 })[s.frecuencia]];
-  }).filter(Boolean).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-}
 const entrada = $("#buscar"), sugerencias = $("#sugerencias");
 let activa = -1;
 async function sugerir() {
@@ -179,11 +181,11 @@ async function sugerir() {
   if (!texto) return cerrar();
   const [{ series }, { sectores }] = await Promise.all([datos("catalogo.json"), datos("sectores.json")]);
   if (entrada.value.trim() !== texto) return;
-  const r = buscar(series, texto, Object.fromEntries(sectores.map((s) => [s.id, s.nombre]))).slice(0, 8);
-  sugerencias.replaceChildren(...(r.length ? r.map((s, i) => {
+  const { series: todas, corregido } = consultar(series, texto, Object.fromEntries(sectores.map((s) => [s.id, s.nombre]))), r = todas.slice(0, 8);
+  sugerencias.replaceChildren(...avisoBusqueda(corregido, "li"), ...(r.length ? r.map((s, i) => {
     const u = ultimo(s.ultimos);
     return html("li", { role: "option", id: `op-${i}`, "aria-selected": "false" }, html("a", { href: fichaUrl(s.id), tabindex: -1, style: `--color:${color(s.sector)}` }, html("span", {}, s.nombre), html("small", {}, `${nombrePeriodo(u.periodo)}: ${valorTexto(s, u.valor)}`)));
-  }) : [html("li", { clase: "nada" }, "Ninguna serie coincide. Pruebe con otra palabra.")]));
+  }) : [html("li", { clase: "nada" }, sinResultados(texto))]));
   sugerencias.hidden = false; entrada.setAttribute("aria-expanded", "true");
 }
 const cerrar = () => { sugerencias.hidden = true; entrada.setAttribute("aria-expanded", "false"); entrada.removeAttribute("aria-activedescendant"); };
