@@ -6,4 +6,6 @@ const nivel = Array.from({ length: 15 }, (_, i) => [`${2025 + Math.floor(i / 12)
 writeFileSync(process.argv[2], excel([
   { ...comun, id: "a", nombre: "Serie de nivel", unidad: "millones", tipo: "nivel", frecuencia: "M", datos: nivel },
   { ...comun, id: "b", nombre: "Saldo: prueba / signo", unidad: "millones", tipo: "saldo", frecuencia: "T", datos: [["2025-T1", -5], ["2025-T2", 4], ["2026-T1", -7]] },
+  { ...comun, id: "c", nombre: "Serie con cambio de metodología", unidad: "millones", tipo: "nivel", flujo: true, frecuencia: "T", empalme: { desde: "2024-T1", texto: "prueba" },
+    datos: Array.from({ length: 20 }, (_, i) => [`${2021 + Math.floor(i / 4)}-T${(i % 4) + 1}`, 50 + i * 2]) },
 ], { bases: { a: "2025-02" }, hoy: "2026-12-24" }));

@@ -75,3 +75,18 @@ test("un acumulado desde enero no se compara con el mes anterior ni admite base 
   assert.equal(admite.var_previa(s), false); assert.equal(admite.base100(s), false);
   assert.deepEqual(resumen(s).comparaciones.map((c) => [c.periodo, c.anual]), [["2025-10", true]]);
 });
+
+test("un cambio de metodología no se compara ni se suma con el tramo anterior", () => {
+  const s = { id: "x", tipo: "nivel", flujo: true, frecuencia: "M", unidad: "millones", empalme: { desde: "2012-01", texto: "prueba" }, datos: Array.from({ length: 48 }, (_, i) => [desplazar("2010-01", i), 100 + i]) };
+  const en = (modo, p, base) => transformar(s, modo, base).datosT.find((d) => d[0] === p)[1];
+  assert.equal(en("var_previa", "2012-01"), null);
+  assert.notEqual(en("var_previa", "2012-02"), null);
+  assert.equal(en("var_anual", "2012-12"), null);
+  assert.notEqual(en("var_anual", "2013-01"), null);
+  assert.equal(en("suma12", "2012-11"), null);
+  assert.equal(en("suma12", "2012-12"), s.datos.slice(24, 36).reduce((a, d) => a + d[1], 0));
+  assert.equal(en("var_suma12", "2012-12"), null);
+  assert.equal(en("var_suma12", "2013-11"), null);
+  assert.notEqual(en("var_suma12", "2013-12"), null);
+  assert.equal(en("base100", "2011-12", "2012-01"), null);
+});

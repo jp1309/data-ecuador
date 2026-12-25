@@ -1,4 +1,4 @@
-import { conVacios, html, temporal } from "./grafico.js";
+import { conVacios, empalmeVisible, html, temporal } from "./grafico.js";
 import { $, avisoAtraso, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto, vigencia } from "./marco.js";
 import { decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, recortar } from "./tiempo.js";
@@ -12,7 +12,7 @@ function indicador({ titulo, serie: s, apoyo }) {
   // La portada trae los años recientes; la historia completa se pide solo si el periodo elegido la necesita.
   graficos.push({ id: s.id, alcanza: (rango) => rango.clave !== "TODO" && (rango.clave || rango.desde >= s.datos[0][0].slice(0, 10) || s.datos[0][0] === s.desde), dibujar: (rango, completa) => {
     const puntos = recortar(completa ?? s, rango);
-    nota.textContent = conVacios({ ...s, puntos }) ? "Línea de puntos: sin dato en la fuente. " : "";
+    nota.textContent = (conVacios({ ...s, puntos }) ? "Línea de puntos: sin dato en la fuente. " : "") + (empalmeVisible({ ...s, puntos }) ? `Línea vertical: cambio de metodología en ${s.empalme.desde.slice(0, 4)}. ` : "");
     temporal(caja, [{ ...s, puntos, color: color(s.sector) }], { vacio: `Sin datos en el periodo elegido. Esta serie va de ${validos.map((p) => nombrePeriodo(p)).join(" a ")}.`, mini: true, alto: 104, forma: s.tipo === "saldo" || /^pib-|resultado/.test(s.id) ? "barras" : "linea", etiqueta: `${s.nombre}, ${s.unidad}. Use las flechas para recorrer los datos.` });
   } });
   return html("article", { clase: "indicador", style: `--color:${color(s.sector)}` },

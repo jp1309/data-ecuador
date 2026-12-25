@@ -1,7 +1,7 @@
 // Ficha de una serie: valor, gráfico con filtro de tiempo, estadísticas, datos recientes y series cercanas.
-import { html, navegador, temporal } from "./grafico.js";
+import { empalmeVisible, html, navegador, temporal } from "./grafico.js";
 import { $, avisoAtraso, color, datos, descargar, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto } from "./marco.js";
-import { FRECUENCIAS, admite, cambio, conSigno, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
+import { FRECUENCIAS, admite, cambio, conSigno, cruza, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, limites, recortar } from "./tiempo.js";
 
 const MODOS = { nivel: "Nivel", var_previa: { D: "Variación diaria", S: "Variación semanal", M: "Variación mensual", T: "Variación trimestral", A: "Variación anual" }, var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses" };
@@ -29,8 +29,8 @@ try {
   function dibujar() {
     const puntos = recortar(t, estado.rango, { datos: t.datosT }), con = puntos.filter((d) => d[1] !== null);
     temporal($("#grafico"), [{ ...t, unidad: t.unidadT, puntos, color: tono }], { alto: Math.max(270, Math.min(430, innerWidth * 0.42)), area: s.tipo !== "saldo" && estado.modo === "nivel", forma: s.tipo === "saldo" && s.frecuencia !== "D" && estado.modo === "nivel" && con.length < 130 ? "barras" : "linea", etiqueta: `${s.nombre}. ${t.unidadT}` });
-    const [a, b] = [con[0], con.at(-1)], c = a && b && con.length > 1 && estado.modo === "nivel" && admite.var_previa(s) ? cambio(s, b[1], a[1]) : null;
-    $("#ventana").replaceChildren(`${inicial(t.unidadT)}. `, a ? `${nombrePeriodo(a[0])} a ${nombrePeriodo(b[0])}. ` : "", c ? html("strong", {}, `Cambio en el periodo mostrado: ${conSigno(c.valor, c.unidad === "%" ? 1 : decimales(s))} ${c.unidad}`) : "");
+    const [a, b] = [con[0], con.at(-1)], c = a && b && con.length > 1 && estado.modo === "nivel" && admite.var_previa(s) && !cruza(s, a[0], b[0]) ? cambio(s, b[1], a[1]) : null;
+    $("#ventana").replaceChildren(`${inicial(t.unidadT)}. `, a ? `${nombrePeriodo(a[0])} a ${nombrePeriodo(b[0])}. ` : "", c ? html("strong", {}, `Cambio en el periodo mostrado: ${conSigno(c.valor, c.unidad === "%" ? 1 : decimales(s))} ${c.unidad}`) : "", empalmeVisible({ ...s, puntos: con }) ? ` Línea vertical: ${s.empalme.texto}.` : "");
     if (estado.rango.clave) { const [x0, x1] = limites(estado.rango, fin()); ventana(x0, x1); }
     const q = new URLSearchParams({ id: s.id, ...(estado.modo !== "nivel" ? { modo: estado.modo } : {}), ...(estado.rango.clave ? { r: estado.rango.clave } : {}) });
     history.replaceState(null, "", `?${q}`);
@@ -52,10 +52,10 @@ try {
   navegar(); dibujar();
 
   // Estadísticas: siempre sobre el nivel publicado, con la fecha de cada extremo.
-  const con = s.datos.filter((d) => d[1] !== null), extremo = (d, f) => d.reduce((a, b) => (f(b[1], a[1]) ? b : a)), corte = limites({ clave: "1A" }, fechaFin(r.periodo))[0];
+  const con = s.datos.filter((d) => d[1] !== null), propios = con.filter((d) => !s.empalme || d[0] >= s.empalme.desde), extremo = (d, f) => d.reduce((a, b) => (f(b[1], a[1]) ? b : a)), corte = limites({ clave: "1A" }, fechaFin(r.periodo))[0];
   const anio = con.filter((d) => fechaFin(d[0]) >= corte), fila = (n, d) => [n, `${valorTexto(s, d[1])}`, nombrePeriodo(d[0])], max = (a, b) => a > b, min = (a, b) => a < b;
   const filas = [["Último dato", valorTexto(s, r.valor), nombrePeriodo(r.periodo)], ...r.comparaciones.map((c) => { const v = s.datos.find((d) => d[0] === c.periodo); return fila(c.anual ? "Un año antes" : "Dato anterior", v); }),
-    ...(anio.length > 3 ? [fila("Máximo en 12 meses", extremo(anio, max)), fila("Mínimo en 12 meses", extremo(anio, min))] : []), fila("Máximo de la serie", extremo(con, max)), fila("Mínimo de la serie", extremo(con, min))];
+    ...(anio.length > 3 ? [fila("Máximo en 12 meses", extremo(anio, max)), fila("Mínimo en 12 meses", extremo(anio, min))] : []), fila(s.empalme ? `Máximo desde ${s.empalme.desde.slice(0, 4)}` : "Máximo de la serie", extremo(propios, max)), fila(s.empalme ? `Mínimo desde ${s.empalme.desde.slice(0, 4)}` : "Mínimo de la serie", extremo(propios, min))];
   $("#cifras").replaceChildren(...filas.map(([n, v, p]) => html("div", {}, html("dt", {}, n), html("dd", {}, html("strong", {}, v), html("span", {}, p)))));
   const dato = (n, ...v) => html("div", {}, html("dt", {}, n), html("dd", {}, ...v));
   $("#origen").replaceChildren(dato("Fuente", html("a", { href: s.fuente_url }, s.fuente)), dato("Cuadro", s.cuadro), dato("Frecuencia", inicial(FRECUENCIAS[s.frecuencia])), dato("Cobertura", `${nombrePeriodo(con[0][0])} a ${nombrePeriodo(r.periodo)}, ${numero(con.length, 0)} datos`),

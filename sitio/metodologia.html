@@ -63,7 +63,7 @@
           <li><strong>BCE, Indicador Mensual de Actividad Económica del Ecuador (IMAEc).</strong> Índices de volumen por actividad, desde 2018.</li>
           <li><strong>BCE, calendario de publicaciones.</strong> Fechas previstas de cada estadística.</li>
           <li><strong>Instituto Nacional de Estadística y Censos (INEC).</strong> Tabulados mensuales y trimestrales de la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU). El trimestral incluye Quito, Guayaquil, Cuenca, Machala y Ambato.</li>
-          <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto y de vehículos nuevos, desde 2018.</li>
+          <li><strong>Servicio de Rentas Internas (SRI).</strong> Datos abiertos de recaudación por impuesto, desde 2017, y de vehículos nuevos, desde 2018.</li>
         </ul>
         <h2>Actualización y validación</h2>
         <p>El proceso corre una vez al día, pero solo consulta lo que puede haber cambiado:</p>
@@ -82,6 +82,30 @@
           <li>no más de 30 % de los datos históricos cambie en más de 50 %.</li>
         </ul>
         <p>Si una serie no pasa estas pruebas o su fuente no responde, se conserva el último dato válido y el problema aparece en el estado de las fuentes.</p>
+        <h2 id="cobertura">Desde cuándo hay datos</h2>
+        <p>El portal publica datos desde 2000, aunque la fuente tenga años anteriores. La meta es que cada serie empiece en 2007 o antes. Cuando la fuente vigente empieza después, el portal la completa con la historia oficial, si existe:</p>
+        <ul>
+          <li><strong>Sin cambio de metodología:</strong> tasas referenciales desde 2007, remesas e inversión extranjera directa desde 2000. En los periodos comunes, ambas fuentes coinciden.</li>
+          <li><strong>Con cambio de metodología:</strong> cuentas del sector público no financiero y del gobierno central, unidas en 2012, y cuenta corriente de la balanza de pagos, unida en 2016. Una línea vertical marca el cambio. El portal no calcula variaciones ni sumas que mezclen los dos tramos.</li>
+          <li><strong>Datos semanales de dinero y crédito:</strong> antes de los reportes semanales se muestran los cierres de mes, salvo en la cartera vencida, que cambia mucho dentro de cada mes.</li>
+        </ul>
+        <p>Las principales series que empiezan después de 2007 son estas. No se halló para ellas una historia oficial comparable:</p>
+        <ul>
+          <li><strong>Actividad mensual (IMAEc):</strong> 2018, y su variación anual, 2019. Inicio de la serie que publica el BCE.</li>
+          <li><strong>Resultado, ingresos y gastos por subsector público, y financiamiento:</strong> 2012. La metodología vigente empieza en 2012 y el archivo anterior agrupa las entidades de otra forma.</li>
+          <li><strong>Cuenta financiera y posición de inversión internacional:</strong> 2016. El sexto manual cambia el signo y la clasificación; no se unen con las cifras anteriores.</li>
+          <li><strong>Tasas de interés y crédito nuevo por segmento:</strong> 2021. Los segmentos de crédito cambiaron en mayo de 2021 y no son comparables con los anteriores.</li>
+          <li><strong>Volumen y precio de comercio exterior por producto:</strong> diciembre de 2023. El BCE solo publica la historia larga del índice general de precios.</li>
+          <li><strong>Recaudación y vehículos nuevos del SRI:</strong> 2017 y 2018. Primeros datos abiertos utilizables: el archivo de vehículos de 2017 no trae la fecha. Los ingresos tributarios del BCE cubren desde 2000.</li>
+          <li><strong>Confianza del consumidor:</strong> 2022. Inicio de la serie que publica el BCE.</li>
+          <li><strong>Expectativas de la economía y pagos interbancarios:</strong> 2010. Inicio de la serie que publica el BCE.</li>
+          <li><strong>Cemento:</strong> 2023. Inicio de la serie que publica el BCE.</li>
+          <li><strong>Encaje legal:</strong> 2022. Inicio de la serie que publica el BCE.</li>
+          <li><strong>PIB por ingreso, ahorro e ingreso nacional:</strong> 2018. Inicio de la serie con las cuentas nacionales vigentes.</li>
+          <li><strong>Empleo:</strong> diciembre de 2007, y por trimestre y ciudad, fines de 2020. Inicio de cada serie en los tabulados del INEC.</li>
+          <li><strong>Bonos soberanos:</strong> 2020 y 2026. Fecha desde la que el BCE publica el precio de cada bono.</li>
+          <li><strong>Producción petrolera y WTI, dato diario:</strong> 2018 y 2015. El dato mensual cubre desde 2002 y 2000.</li>
+        </ul>
         <h2 id="estado">Estado de las fuentes</h2>
       </section>
       <div class="tabla libre"><table><thead><tr><th scope="col">Fuente</th><th scope="col">Última consulta</th><th scope="col">Última consulta válida</th></tr></thead><tbody id="fuentes"></tbody></table></div>

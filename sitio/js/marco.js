@@ -1,5 +1,5 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
-import { comparacion, conVacios, html, redibujar, temporal } from "./grafico.js";
+import { comparacion, conVacios, empalmeVisible, html, redibujar, temporal } from "./grafico.js";
 import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
 import { extremos, recortar } from "./ventana.js";
 
@@ -85,7 +85,9 @@ export function vigencia(series, visibles = []) {
   return html("p", { clase: "vigencia" }, `Dato ${CADA[fin.find((x) => x[1] === nuevo)[0].frecuencia]} `, html("strong", {}, hasta(nuevo)), grupos.length ? ` (${grupos.join("; ")})` : "", ".", visibles.length ? ` En pantalla: ${visibles.map((p) => nombrePeriodo(p)).join(" a ")}.` : "");
 }
 /** Entrada de la clave cuando hay periodos sin dato. */
-export const avisoVacios = (series, forma) => (forma !== "barras" && series.some(conVacios) ? [html("li", { clase: "suave" }, html("i", { clase: "puntos" }), "sin dato en la fuente")] : []);
+export const avisoVacios = (series, forma) => [
+  ...(forma !== "barras" && series.some(conVacios) ? [html("li", { clase: "suave" }, html("i", { clase: "puntos" }), "sin dato en la fuente")] : []),
+  ...[...new Set(series.map(empalmeVisible).filter(Boolean).map((e) => e.desde.slice(0, 4)))].map((a) => html("li", { clase: "suave" }, html("i", { clase: "raya" }), `cambio de metodología en ${a}`))];
 const muestra = (c, clase = "") => html("i", { style: `background:${c}`, clase });
 
 /** Balanza de pagos: tabla de los trimestres elegidos, con la jerarquía del cuadro oficial. */

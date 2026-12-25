@@ -1,5 +1,5 @@
 // Ventana de tiempo: qué datos entran en el rango elegido. Sin DOM, para poder probarlo con Node.
-import { desplazar, fechaFin, fechaInicio, ultimo } from "./series.js";
+import { cruza, desplazar, fechaFin, fechaInicio, ultimo } from "./series.js";
 
 export const RANGOS = { "1M": ["1 mes", 1], "3M": ["3 meses", 3], "6M": ["6 meses", 6], EA: ["Este año", 0], "1A": ["1 año", 12], "2A": ["2 años", 24], "3A": ["3 años", 36], "5A": ["5 años", 60], "10A": ["10 años", 120], TODO: ["Todo", 0] };
 const MINIMO = { A: 5, T: 4, M: 3, S: 4, D: 5 }; // observaciones que se muestran aunque el rango sea más corto
@@ -32,7 +32,8 @@ export function extremos(series, rango, T) {
   const validos = [...cuenta].filter((x) => x[1] >= series.length / 2).map((x) => x[0]).sort((a, b) => fechaFin(a) - fechaFin(b)), fin = validos.at(-1);
   if (!fin) return [null, null];
   const meses = rango.clave && RANGOS[rango.clave][1], paso = { M: meses, T: meses / 3, A: meses / 12 }[series[0].frecuencia];
+  const comparable = (p) => !series.some((s) => cruza(s, p, fin)); // no se compara con otra metodología
   const mismo = meses >= 12 && paso ? desplazar(fin, -paso) : null; // mismo mes o trimestre, para no mezclar estacionalidad
-  const inicial = mismo && validos.includes(mismo) ? mismo : validos.find((p) => fechaFin(p) >= (mismo ? fechaInicio(mismo) : t0));
+  const inicial = mismo && validos.includes(mismo) && comparable(mismo) ? mismo : validos.find((p) => comparable(p) && fechaFin(p) >= (mismo ? fechaInicio(mismo) : t0));
   return [fin, inicial && inicial !== fin ? inicial : null];
 }

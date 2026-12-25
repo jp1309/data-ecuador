@@ -91,7 +91,7 @@ def depositos(libro, desde: str) -> dict[str, dict[str, float]]:
 MATRICES = {
     # Depósitos a la vista en otras sociedades de depósito: la misma definición de la serie mensual que compone M1.
     "IMS6": {"vista": "f.1 depositos a la vista"},
-    "IMS2": {"divisas": "1. posicion neta en divisas", "oro": "2. oro"},
+    "IMS2": {"divisas": "1. posicion neta en divisas", "oro": "2. oro", "total": "ri"},
     "IMS13": {"ahorro": "depositos de ahorro", "plazo": "depositos a plazo fijo", "cuasidinero-bancos": "cuasidinero bancos privados",
               "cuasidinero-cooperativas": "cuasidinero cooperativas"},
     "IMS14": {"credito-bancos": "credito bancos privados", "credito-cooperativas": "credito cooperativas", "credito-banecuador": "credito banecuador",
@@ -179,7 +179,7 @@ def actualizar(historia: bool = False) -> dict:
     limite = date(ultima.year, 1, 1) if historia else ultima - timedelta(days=45)
     # El último reporte se relee siempre: trae la historia mensual y las revisiones del mes.
     pendientes = sorted({*[x for x in sin_leer if x[0] >= limite], lista[-1]})
-    inicio = f"{(ultima - timedelta(days=60)).year}-01-01"
+    inicio = "2007-01-01"  # los cierres de mes dan la historia anterior a los reportes semanales
     libro, datos = None, {}
     for fecha, url in pendientes:
         try:
@@ -192,7 +192,9 @@ def actualizar(historia: bool = False) -> dict:
         libro = abierto
         for clave, d in datos.items():
             semanas = {p: v for p, v in d.items() if len(p) == 10}
-            cierres = {fin(p).isoformat(): v for p, v in d.items() if len(p) == 7 and fin(p).isoformat() >= inicio}
+            # La cartera vencida sube dentro de cada mes y baja al cierre: unir cierres sueltos con semanas engañaría.
+            primero = "2025-12-01" if clave == "vencida" else inicio
+            cierres = {fin(p).isoformat(): v for p, v in d.items() if len(p) == 7 and fin(p).isoformat() >= primero}
             estado["semanas"][clave] = dict(sorted({**estado["semanas"].get(clave, {}), **cierres, **semanas}.items()))
         estado["leidos"] = sorted({*estado["leidos"], fecha.isoformat()})
         almacen.escribir("semanal.json", estado, ESTADO)
@@ -201,7 +203,9 @@ def actualizar(historia: bool = False) -> dict:
         raise ErrorDeFuente("RMS: ninguno de los reportes recientes se pudo leer")
     meses = {k: [[p, v] for p, v in d.items() if len(p) == 7] for k, d in datos.items()}
     meses["credito"] = credito_mensual(libro)
-    return {"reservas": reservas(libro), "meses": meses, "semanas": {k: [[p, v] for p, v in d.items()] for k, d in estado["semanas"].items()}}
+    propias = reservas(libro)
+    cierres = [[fin(p).isoformat(), v] for p, v in datos["total"].items() if len(p) == 7 and fin(p).isoformat() < propias[0][0]]
+    return {"reservas": cierres + propias, "meses": meses, "semanas": {k: [[p, v] for p, v in d.items()] for k, d in estado["semanas"].items()}}
 
 
 if __name__ == "__main__":

@@ -256,6 +256,9 @@ CUADROS = [
          nota="Índice Nacional de Precios al Productor (INPP).",
          series=[s(3189, "INPP Variación porcentual anual", "inpp-anual", "Precios al productor, variación anual", "Con petróleo"),
                  s(3193, "INPP SIN PETRÓLEO Variación porcentual anual", "inpp-sin-petroleo-anual", "Precios al productor sin petróleo, variación anual", "Sin petróleo")]),
+    dict(grupo=67, frecuencia="Mensual", unidad_bce="Porcentaje", sector="precios", tipo="tasa", dif=PP, unidad=ANUAL, rezago=40, rango=(-80, 200),
+         nota="Índice Nacional de Precios al Productor (INPP), productos para el mercado interno.",
+         series=[s(3223, "MERCADO INTERNO Variación porcentual Anual", "inpp-interno-anual", "Precios al productor, mercado interno, variación anual", "Mercado interno")]),
     dict(grupo=82, frecuencia="Mensual", unidad_bce="Indice", sector="actividad", tipo="tasa", dif="puntos", unidad="puntos", rezago=60, rango=(0, 100),
          publicacion="Boletín Analítico del Índice de Confianza del Consumidor (ICC)", nota="Índice de Confianza del Consumidor (ICC).",
          series=[s(3594, "Confianza del Consumidor", "confianza-consumidor", "Índice de Confianza del Consumidor, nacional", "Confianza", ruta="total nacional"),
@@ -444,10 +447,10 @@ CUADROS += [
     dict(grupo=100, frecuencia="Mensual", unidad_bce="Miles de Barriles", sector="petroleo", tipo="nivel", unidad="miles de barriles", publicacion="Reporte de las Cifras Petroleras del Ecuador", rezago=50, nota="Exportaciones de EP Petroecuador.",
          series=[s(4007, "TOTAL DERIVADOS", "xderivados-volumen", "Exportación de derivados de petróleo, volumen", "Derivados exportados")]),
     # Índices de comercio exterior
-    dict(grupo=132, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice, promedio de 2024 = 100", rezago=75, nota="Índices de comercio exterior del Banco Central del Ecuador (BCE). Comienzan en diciembre de 2023.",
+    dict(grupo=132, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice, promedio de 2024 = 100", rezago=75, nota="Índices de comercio exterior del Banco Central del Ecuador (BCE). Los índices por producto y los de volumen comienzan en diciembre de 2023.",
          series=[x for k, e, n, j in VOL_EXP for x in (s(41830 + j, e, f"vol-exp-{k}", f"Volumen de exportaciones, {n}", _may(n) if k != "total" else "Volumen exportado", ruta="indice de volumen"),
                                                        s(41796 + j, e, f"precio-exp-{k}", f"Precio de exportaciones, {n}", _may(n) if k != "total" else "Precio de exportación", ruta="indice de precios"))]),
-    dict(grupo=133, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice, promedio de 2024 = 100", rezago=75, nota="Índices de comercio exterior del Banco Central del Ecuador (BCE). Comienzan en diciembre de 2023.",
+    dict(grupo=133, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice, promedio de 2024 = 100", rezago=75, nota="Índices de comercio exterior del Banco Central del Ecuador (BCE). Los índices por producto y los de volumen comienzan en diciembre de 2023.",
          series=[x for k, e, n, j in VOL_IMP for x in (s(41911 + j, e, f"vol-imp-{k}", f"Volumen de importaciones, {n}", _may(n) if k != "total" else "Volumen importado", ruta="indice de volumen"),
                                                        s(41899 + j, e, f"precio-imp-{k}", f"Precio de importaciones, {n}", _may(n) if k != "total" else "Precio de importación", ruta="indice de precios"))]),
     dict(grupo=134, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice, promedio de 2024 = 100", rezago=75, nota="Serie larga de los índices generales de precios de comercio exterior.",
@@ -571,13 +574,13 @@ PORTADA = [
     ]),
     ("Precios y finanzas públicas", [
         ("inflacion-anual", "Inflación anual", "inflacion-mensual", "Inflación mensual"),
-        ("sri-total", "Recaudación de impuestos (SRI)", "suma12", "Suma de 12 meses"),
+        ("spnf-ingresos-tributarios", "Ingresos tributarios", "sri-total", "Recaudación del SRI"),
         ("spnf-resultado-pib", "Resultado fiscal", "deuda-externa-pib", "Deuda externa pública"),
     ]),
     ("Sector externo y petróleo", [
         ("balanza-comercial", "Balanza comercial", "suma12", "Suma de 12 meses"),
         ("crudo-oriente", "Precio del crudo Oriente", "wti-diario", "WTI diario"),
-        ("produccion-diaria", "Producción petrolera", "produccion-petrolera", "Promedio mensual"),
+        ("produccion-petrolera", "Producción petrolera", "produccion-diaria", "Dato diario"),
     ]),
     ("Dinero y confianza", [
         ("reservas", "Reservas internacionales", "reservas-mensual", "Cierre de mes"),
@@ -622,7 +625,7 @@ PANELES = {
         p("Inflación anual de alimentos y de transporte", "inflacion-alimentos", "inflacion-transporte"),
         p("Índice de precios al consumidor, general", "ipc"),
         p("Inflación anual de Ecuador y de Estados Unidos", "inflacion-anual", "inflacion-eeuu"),
-        p("Precios al productor, variación anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor y tipo de cambio real"),
+        p("Precios al productor, variación anual", "inpp-interno-anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor y tipo de cambio real"),
         p("Tipo de cambio efectivo real", "tipo-cambio-real"),
     ],
     "empleo": [

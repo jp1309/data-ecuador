@@ -54,6 +54,9 @@ def es_flujo(s: dict) -> bool:
     return s["frecuencia"] in "MT" and s["unidad"] in (MUSD, "vehículos", "miles de barriles", "miles de toneladas métricas") and not s["id"].startswith(EXISTENCIAS)
 
 
+HISTORIA = almacen.leer("historia.json", semanal.ESTADO) or {}
+
+
 class Registro:
     def __init__(self, hoy: date):
         self.hoy, self.problemas, self.validas = hoy, {}, {}
@@ -82,6 +85,11 @@ class Registro:
     def guardar(self, fuente: str, serie: dict, *, rango=None) -> None:
         serie = {**serie, "origen": fuente}
         serie.setdefault("nota", "")
+        h, propia = HISTORIA.get(serie["id"]), next((p for p, v in serie["datos"] if v is not None), None)
+        if h and propia and h["datos"][0][0] < propia:  # años que la fuente vigente ya no entrega (descarga/historia.py)
+            serie |= {"datos": [d for d in h["datos"] if d[0] < propia] + [d for d in serie["datos"] if d[0] >= propia], "propia": propia, "nota": f"{serie['nota']} {h['nota']}".strip()}
+            if h.get("corte"):
+                serie["empalme"] = {"desde": propia, "texto": h["corte"]}
         serie["datos"] = [[p, None if v is None else round(v, 6)] for p, v in serie["datos"]]
         serie["dec"] = decimales(serie)
         problemas = almacen.guardar_serie(serie, hoy=self.hoy, rango=rango)
@@ -157,12 +165,12 @@ def series_semanales(reg: Registro) -> None:
     datos = semanal.actualizar()
     comun = {"unidad": MUSD, "tipo": "nivel", "dif": None, "sector": "dinero", "fuente": f"{BCE}, {RMS}", "fuente_url": semanal.INDICE}
     reg.guardar("semanal", {**comun, "id": "reservas", "nombre": "Reservas internacionales, dato semanal", "corto": "Reservas", "frecuencia": "S",
-                            "nota": "Saldo en la fecha de corte de cada reporte y al cierre de cada mes.", "cuadro": "Hoja IMS5, sistema de balances", "datos": datos["reservas"]})
+                            "nota": "Saldo en la fecha de corte de cada reporte y al cierre de cada mes. Antes de 2024, solo cierres de mes.", "cuadro": "Hoja IMS5, sistema de balances", "datos": datos["reservas"]})
     for clave, (id_s, id_m, nombre, corto, hoja) in SEMANAL.items():
         base = {**comun, "corto": corto, "cuadro": f"Hoja {hoja}"}
         if id_s:
             reg.guardar("semanal", {**base, "id": id_s, "nombre": f"{nombre}, dato semanal", "frecuencia": "S", "datos": datos["semanas"][clave],
-                                    "nota": "Cifras provisionales por semana y al cierre de cada mes, desde los reportes de 2026. Si un reporte llega vacío, la semana se toma del Boletín Monetario Semanal en PDF, con un decimal, cuando la incluye."})
+                                    "nota": "Cifras provisionales por semana y al cierre de cada mes. " + ("Sube dentro de cada mes y baja al cierre; la serie mensual muestra los cierres desde 2006. " if clave == "vencida" else "Antes de diciembre de 2025, solo cierres de mes. ") + "Si un reporte llega vacío, la semana se toma del Boletín Monetario Semanal en PDF, con un decimal, cuando la incluye."})
         if id_m:
             reg.guardar("semanal", {**base, "id": id_m, "nombre": f"{nombre}, cierre de mes", "frecuencia": "M", "datos": datos["meses"][clave],
                                     "nota": "Saldo al final del mes. Los últimos meses son provisionales."})

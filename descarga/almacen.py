@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .validar import validar
 
+PRIMER_ANIO = "2000"  # el portal no publica datos anteriores, aunque la fuente los tenga
 RAIZ = Path(__file__).resolve().parent.parent / "sitio" / "datos"
 
 
@@ -39,6 +40,7 @@ def guardar_serie(serie: dict, *, hoy: date | None = None, rango=None, raiz: Pat
     """
     hoy = hoy or date.today()
     ruta = f"series/{serie['id']}.json"
+    serie = {**serie, "datos": [d for d in serie["datos"] if d[0] >= PRIMER_ANIO]}
     previa = leer(ruta, raiz)
     problemas = validar(serie, previa, hoy=hoy, rango=rango)
     if problemas:
