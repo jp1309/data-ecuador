@@ -48,9 +48,9 @@ Los 25 cuadros que no se incluyen:
 
 | Grupo | Archivo | Desde | Unión |
 |---|---|---|---|
-| Sector público no financiero y gobierno central | `OperSPNF_Historico.xlsx` | 2000; en % del PIB, 1983 | Cambio de metodología en 2012 |
+| Sector público no financiero y gobierno central | `OperSPNF_Historico.xlsx` | 2000 | Cambio de metodología en 2012 |
 | Cuenta corriente de la balanza de pagos | `boletin69/1_BdPNormalizada.xls`, quinto manual | 2002 | Cambio de manual en 2016. Los servicios son los que más difieren |
-| Remesas | `Serie_histórica_remesas_de_trabajadores.xlsx` | 1993 | Coincide en 40 trimestres |
+| Remesas | `Serie_histórica_remesas_de_trabajadores.xlsx` | 2000 | Coincide en 40 trimestres |
 | Inversión extranjera directa | `ID.xlsx` | 2000 | Coincide en 42 trimestres |
 | Tasas referenciales y máxima convencional | `TasasVigentesMMAAAA.htm` | Agosto y octubre de 2007 | Coincide en 24 meses. La página de febrero de 2008 no trae la tasa máxima |
 

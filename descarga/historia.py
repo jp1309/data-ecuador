@@ -163,7 +163,7 @@ def main(pedidos: list[str]) -> None:
     todo = almacen.leer("historia.json", ESTADO) or {}
     for g in pedidos or list(GRUPOS):
         for id_, h in GRUPOS[g]().items():
-            h["datos"] = sorted([p, round(v, 6)] for p, v in h["datos"])
+            h["datos"] = sorted([p, round(v, 6)] for p, v in h["datos"] if p >= almacen.PRIMER_ANIO)
             print(f"{g} {id_}: {h['datos'][0][0]} a {h['datos'][-1][0]}, {comparar(id_, h)}", flush=True)
             todo[id_] = h
         almacen.escribir("historia.json", todo, ESTADO)

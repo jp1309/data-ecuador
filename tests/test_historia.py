@@ -28,3 +28,11 @@ def test_historia_publicada():
         assert bool(h.get("corte")) == ("empalme" in s), id_
         periodos = [p for p, _ in s["datos"]]
         assert periodos == sorted(set(periodos)), id_
+
+
+def test_nada_anterior_a_2000(tmp_path):
+    s = {"id": "x", "frecuencia": "A", "datos": [["1998", 1], ["1999", 2], ["2000", 3], ["2001", 4]]}
+    assert almacen.guardar_serie(s, hoy=date(2026, 12, 24), raiz=tmp_path) == []
+    assert [p for p, _ in almacen.leer("series/x.json", tmp_path)["datos"]] == ["2000", "2001"]
+    for ficha in almacen.leer("catalogo.json")["series"]:
+        assert ficha["desde"] >= "2000", ficha["id"]
