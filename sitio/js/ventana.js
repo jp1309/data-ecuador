@@ -31,9 +31,9 @@ export function extremos(series, rango, T) {
   for (const s of series) for (const [p, v] of s.datos) if (v !== null && fechaInicio(p) <= t1) cuenta.set(p, (cuenta.get(p) ?? 0) + 1);
   const validos = [...cuenta].filter((x) => x[1] >= series.length / 2).map((x) => x[0]).sort((a, b) => fechaFin(a) - fechaFin(b)), fin = validos.at(-1);
   if (!fin) return [null, null];
-  const meses = rango.clave && RANGOS[rango.clave][1], paso = { M: meses, T: meses / 3, A: meses / 12 }[series[0].frecuencia];
+  const meses = rango.clave && RANGOS[rango.clave][1], paso = meses && { M: meses, T: Math.max(1, meses / 3), A: Math.max(1, meses / 12) }[series[0].frecuencia];
   const comparable = (p) => !series.some((s) => cruza(s, p, fin)); // no se compara con otra metodología
-  const mismo = meses >= 12 && paso ? desplazar(fin, -paso) : null; // mismo mes o trimestre, para no mezclar estacionalidad
+  const mismo = paso ? desplazar(fin, -paso) : null; // 3 o 6 meses antes; en años, el mismo mes o trimestre, para no mezclar estacionalidad
   const inicial = mismo && validos.includes(mismo) && comparable(mismo) ? mismo : validos.find((p) => comparable(p) && fechaFin(p) >= (mismo ? fechaInicio(mismo) : t0));
   return [fin, inicial && inicial !== fin ? inicial : null];
 }

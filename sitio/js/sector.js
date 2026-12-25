@@ -32,6 +32,6 @@ try {
   // Una sola ventana para toda la página: termina en el dato más reciente del sector.
   const T = Math.max(...usadas.map((s) => fechaFin(ultimo(s.ultimos).periodo))), T0 = Math.min(...usadas.map((s) => fechaInicio(s.desde)));
   const elegir = (rango) => figuras.forEach((f) => f.periodo(rango, T));
-  $("#rango").replaceChildren(control({ claves: ["1A", "3A", "5A", "10A", "TODO"], inicial: "5A", min: T0, max: T, alCambiar: elegir }).nodo);
+  $("#rango").replaceChildren(control({ claves: ["3M", "6M", "1A", "3A", "5A", "10A", "TODO"], inicial: "5A", min: T0, max: T, alCambiar: elegir }).nodo);
   elegir({ clave: "5A" });
 } catch (e) { fallo($("#paneles"), e); }
