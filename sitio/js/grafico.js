@@ -124,7 +124,11 @@ export function temporal(caja, series, op = {}) {
       svg.append(nodo("text", { x: M.l, y: H - 2, class: "eje" }, a), nodo("text", { x: W - M.r, y: H - 2, class: "eje", "text-anchor": "end" }, b === a ? "" : b));
     }
     let previa = null;
-    if (!op.mini) for (const [t, texto] of marcasTiempo(t0, t1, W - M.l - M.r, series.every((s) => s.frecuencia === "A"))) {
+    // Pocos meses, trimestres o años: una marca por periodo, bajo su dato. Con fechas intermedias parecerían datos diarios.
+    const propios = [...new Set(con.flatMap((s) => s.puntos.filter((d) => d[1] !== null).map((d) => d[0])))].sort((a, b) => posicion(a) - posicion(b));
+    const porPeriodo = propios.length <= 8 && propios.every((p) => p.length === propios[0].length && p.length < 10), paso = Math.max(1, Math.ceil(propios.length * 66 / (W - M.l - M.r)));
+    const marcasX = op.mini ? [] : porPeriodo ? propios.filter((_, i) => (propios.length - 1 - i) % paso === 0).map((p) => [posicion(p), nombrePeriodo(p)]) : marcasTiempo(t0, t1, W - M.l - M.r, series.every((s) => s.frecuencia === "A"));
+    for (const [t, texto] of marcasX) {
       const x = X(t);
       const ancla = x < M.l + 14 ? "start" : x > W - M.r - 14 ? "end" : "middle", largo = texto.length * 6.4, inicio = ancla === "start" ? x : ancla === "end" ? x - largo : x - largo / 2;
       if (previa !== null && inicio < previa + 6) continue;

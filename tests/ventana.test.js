@@ -33,7 +33,12 @@ test("un rango que termina a fin de mes no arrastra un mes de más", () => {
 });
 test("las barras comparan el último periodo con el mismo mes de años antes", () => {
   const s = [mensual("2010-01", 202), mensual("2010-01", 202)];
+  assert.deepEqual(extremos(s, { clave: "3M" }, T), ["2026-10", "2026-07"]);
+  assert.deepEqual(extremos(s, { clave: "6M" }, fechaFin("2026-12")), ["2026-10", "2026-04"]); // aunque la página tenga datos más recientes
   assert.deepEqual(extremos(s, { clave: "1A" }, T), ["2026-10", "2025-10"]);
+  const anual = [{ frecuencia: "A", datos: [["2023", 1], ["2024", 2], ["2025", 3]] }], trim = [{ frecuencia: "T", datos: [["2026-T1", 1], ["2026-T2", 2]] }];
+  assert.deepEqual(extremos(anual, { clave: "3M" }, T), ["2025", "2024"]);
+  assert.deepEqual(extremos(trim, { clave: "3M" }, T), ["2026-T2", "2026-T1"]);
   assert.deepEqual(extremos(s, { clave: "5A" }, T), ["2026-10", "2021-10"]);
   assert.deepEqual(extremos(s, { clave: "TODO" }, T), ["2026-10", "2010-01"]);
   assert.deepEqual(extremos(s, { desde: "2019-06", hasta: "2022-04" }, T), ["2022-04", "2019-06"]);
