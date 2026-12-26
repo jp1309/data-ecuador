@@ -14,7 +14,7 @@ def test_formulas(tmp_path):
     libro = tmp_path / "prueba.xlsx"
     subprocess.run(["node", str(AQUI / "excel_ejemplo.mjs"), str(libro)], check=True)
     f, v = load_workbook(libro), load_workbook(libro, data_only=True)
-    assert f.sheetnames[0] == "Resumen" and len(f.sheetnames) == 4
+    assert f.sheetnames[0] == "Resumen" and len(f.sheetnames) == 7 and f.sheetnames[-1] == "IPC"
     hoja = f.worksheets[1]
     assert str(hoja["C9"].value).startswith("=IF(") and hoja["B9"].value == 103
     if not shutil.which("soffice"):

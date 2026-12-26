@@ -319,4 +319,5 @@ function observar(caja, dibujar) {
   dibujar();
   observador?.observe(caja);
 }
+export const olvidar = (caja) => { pendientes.delete(caja); observador?.unobserve(caja); };
 export const redibujar = () => pendientes.forEach((o, c) => c.isConnected && o.dibujar());

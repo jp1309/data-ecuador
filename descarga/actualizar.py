@@ -59,11 +59,25 @@ DESTACADAS = {x: 1 for x in [*BUSCADAS, *(i for i, _ in CINTA), *(a for _, g in 
 HISTORIA = almacen.leer("historia.json", semanal.ESTADO) or {}
 
 
+
+def ultimo_periodo(serie: dict) -> str:
+    return next((p for p, v in reversed(serie["datos"]) if v is not None), "")
+
+
+def anotar_novedades(nuevas: list[dict], hoy: date) -> None:
+    """Periodos nuevos de los últimos 45 días, uno por serie. Los datos diarios no cuentan: cambian siempre."""
+    antes = (almacen.leer("novedades.json") or {}).get("novedades", [])
+    por_serie = {n["id"]: n for n in [*antes, *nuevas]}
+    desde = (hoy - timedelta(days=45)).isoformat()
+    almacen.escribir("novedades.json", {"novedades": sorted((n for n in por_serie.values() if n["fecha"] >= desde), key=lambda n: (n["fecha"], n["id"]), reverse=True)})
+
+
 class Registro:
     def __init__(self, hoy: date):
         self.hoy, self.problemas, self.validas = hoy, {}, {}
         self.unidades: set[str] | None = None  # None: consultar todo
         self.fallidas: set[str] = set()
+        self.novedades: list[dict] = []  # series con un periodo nuevo en esta consulta
 
     def toca(self, unidad: str) -> bool:
         return self.unidades is None or unidad in self.unidades
@@ -94,11 +108,14 @@ class Registro:
                 serie["empalme"] = {"desde": propia, "texto": h["corte"]}
         serie["datos"] = [[p, None if v is None else round(v, 6)] for p, v in serie["datos"]]
         serie["dec"] = decimales(serie)
+        previa = almacen.leer(f"series/{serie['id']}.json")
         problemas = almacen.guardar_serie(serie, hoy=self.hoy, rango=rango)
         if problemas:
             self.fallo(fuente, f"{serie['nombre']}: {'; '.join(problemas)}")
         else:
             self.validas[serie["id"]] = self.hoy.isoformat()
+            if serie["frecuencia"] != "D" and previa and (nuevo := ultimo_periodo(serie)) > ultimo_periodo(previa):
+                self.novedades.append({"fecha": self.hoy.isoformat(), "id": serie["id"], "periodo": nuevo})
 
 
 def unidad_cuadro(c: dict) -> str:
@@ -383,6 +400,8 @@ def main(pedidas: list[str]) -> int:
                 tarea(reg)
     if consultadas:
         print(f"{len(reg.validas)} series válidas; problemas: { {k: len(v) for k, v in reg.problemas.items()} or 'ninguno'}")
+    if consultadas:
+        anotar_novedades(reg.novedades, hoy)
     publicar_indices(reg, consultadas)
     return 1 if consultadas and set(reg.problemas) >= set(consultadas) and not reg.validas else 0
 

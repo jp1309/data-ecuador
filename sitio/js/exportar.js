@@ -1,8 +1,8 @@
 // Arma el CSV y el libro de Excel a partir de las series elegidas en el explorador.
 import { ESTILO as E, columna, libro } from "./excel.js";
-import { FRECUENCIAS, admite, anterior, cruza, posiciones, transformar } from "./series.js";
+import { FRECUENCIAS, admite, anterior, cruza, mesesDe, posiciones, transformar } from "./series.js";
 
-const MODOS = { nivel: "Nivel", var_previa: "Variación frente al periodo anterior", var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", base100: "Índice base 100" };
+const MODOS = { nivel: "Nivel", var_previa: "Variación frente al periodo anterior", var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", base100: "Índice base 100", real: "Valor real", var_real: "Variación anual real" };
 
 export function csv(transformadas) {
   const q = (t) => (/[",\n]/.test(t) ? `"${String(t).replaceAll('"', '""')}"` : t);
@@ -15,13 +15,13 @@ export function csv(transformadas) {
 
 /** Una hoja de datos por serie, con cada transformación escrita como fórmula sobre los datos de la fuente. */
 export function excel(series, { bases = {}, hoy }) {
-  const usadas = new Set();
+  const usadas = new Set(["IPC"]), ipc = series.find((s) => s.ipc)?.ipc.filter((d) => d[1] !== null), F1 = 4, filaIpc = new Map(ipc?.map(([p], i) => [p, F1 + i]));
   const hojas = series.map((s, k) => {
     let nombre = `${k + 1} ${(s.corto || s.nombre).replace(/[\\/?*:[\]']/g, " ")}`.slice(0, 31).trim();
     while (usadas.has(nombre)) nombre = nombre.slice(0, 28) + ` ${k}`;
     usadas.add(nombre);
     const relativa = s.tipo === "nivel" || s.tipo === "indice";
-    const modos = ["var_previa", "var_anual", "suma12", "var_suma12", "base100"].filter((m) => admite[m](s));
+    const modos = ["var_previa", "var_anual", "suma12", "var_suma12", "base100", "real", "var_real"].filter((m) => admite[m](s));
     const base = bases[s.id] ?? s.datos.find(([p, v]) => v > 0 && !(s.empalme && p < s.empalme.desde))?.[0];
     const calculadas = Object.fromEntries(modos.map((m) => [m, transformar(s, m, base)]));
     const F0 = 8, indice = posiciones(s), n = s.frecuencia === "T" ? 4 : 12, fin = F0 + s.datos.length - 1;
@@ -40,6 +40,16 @@ export function excel(series, { bases = {}, hoy }) {
         if (m === "suma12") return i < n - 1 || res === null && s.datos.slice(i - n + 1, i + 1).every((d) => d[1] !== null) ? null
           : { f: `IF(COUNT(B${r - n + 1}:B${r})=${n},SUM(B${r - n + 1}:B${r}),"")`, v: res ?? "", e: E.numero };
         if (m === "var_suma12") return res === null ? null : { f: `(SUM(B${r - n + 1}:B${r})/SUM(B${r - 2 * n + 1}:B${r - n})-1)*100`, v: res, e: E.numero };
+        if (m === "real") {
+          const f = mesesDe(p).map((x) => filaIpc.get(x));
+          if (f.some((x) => !x)) return null; // sin índice de precios para todo el periodo
+          const media = f.length > 1 ? `AVERAGE(IPC!B${f[0]}:B${f.at(-1)})` : `IPC!B${f[0]}`;
+          return { f: `IF(ISNUMBER(B${r}),B${r}*IPC!$B$${F1 + ipc.length - 1}/${media},"")`, v: res ?? "", e: E.numero };
+        }
+        if (m === "var_real") {
+          const k = anterior(s, indice, i, true), c = columna(2 + modos.indexOf("real"));
+          return k < 0 || res === null ? null : { f: `(${c}${r}/${c}${F0 + k}-1)*100`, v: res, e: E.numero };
+        }
         const j = anterior(s, indice, i, m === "var_anual"), a = j < 0 ? null : F0 + j;
         if (!a) return null; // sin periodo de comparación en la fuente
         const calc = relativa ? `(B${r}/B${a}-1)*100` : `B${r}-B${a}`;
@@ -67,7 +77,11 @@ export function excel(series, { bases = {}, hoy }) {
       }),
     ],
   };
-  return libro([resumen, ...hojas]);
+  const precios = ipc && { nombre: "IPC", anchos: [16, 24], fijar: F1 - 1, filas: [
+    [{ v: "Índice de precios al consumidor (IPC), general", e: E.titulo }],
+    [{ v: "Fuente: Instituto Nacional de Estadística y Censos (INEC), publicado por el Banco Central del Ecuador (BCE). La última fila es la base de los valores reales.", e: E.nota }],
+    ["Periodo", "IPC"].map((v) => ({ v, e: E.encabezado })), ...ipc.map(([p, v]) => [p, { v, e: E.entrada }])] };
+  return libro([resumen, ...hojas, ...(precios ? [precios] : [])]);
 }
 
 /** Libro del mapa de calor: datos de la fuente, suma de 12 meses y variación, estas dos con fórmulas. */

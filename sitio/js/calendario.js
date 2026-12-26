@@ -1,11 +1,13 @@
 import { html } from "./grafico.js";
 import { $, datos, fallo, fecha } from "./marco.js";
+import { pintarNovedades } from "./novedades.js";
 import { nombrePeriodo, ultimo } from "./series.js";
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guayaquil" }).format(new Date());
 try {
-  const [{ eventos }, catalogo, { sectores }] = await Promise.all(["calendario.json", "catalogo.json", "sectores.json"].map(datos));
+  const [{ eventos }, catalogo, { sectores }, { novedades }] = await Promise.all(["calendario.json", "catalogo.json", "sectores.json", "novedades.json"].map(datos));
+  pintarNovedades($("#novedades"), novedades, catalogo.series, sectores);
   const nombres = Object.fromEntries(sectores.map((s) => [s.id, s.nombre])), atrasadas = catalogo.series.filter((s) => s.atraso);
   $("#atrasos-lista").replaceChildren(atrasadas.length ? html("div", { clase: "tabla libre" }, html("table", {},
     html("thead", {}, html("tr", {}, ...["Serie", "Sector", "Último dato", "Se esperaba", "Fecha prevista", "Criterio"].map((t) => html("th", { scope: "col" }, t)))),

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from descarga import almacen
 from descarga.actualizar import reglas
 from descarga.catalogo import BUSCADAS, CINTA, MAPA, PANELES, PORTADA
 from descarga.validar import validar
@@ -85,3 +86,14 @@ def test_valores_de_control(id_, periodo, valor):
     """Valores entregados por el autor, consultados el 23 de diciembre de 2026. El BCE puede revisarlos."""
     decimales = len(str(valor).split(".")[1])
     assert round(dict(leer(f"series/{id_}.json")["datos"])[periodo], decimales) == valor
+
+
+def test_cada_pagina_tiene_los_elementos_que_busca_su_programa():
+    """Si falta un id, la página entera deja de cargar."""
+    sitio = almacen.RAIZ.parent
+    for pagina in sitio.glob("*.html"):
+        texto = pagina.read_text("utf-8")
+        programa = re.search(r'src="(js/\w+\.js)"', texto)[1]
+        ids = set(re.findall(r'\bid="([\w-]+)"', texto))
+        faltan = {x for x in re.findall(r'\$\("#([\w-]+)"\)', (sitio / programa).read_text("utf-8")) if x not in ids}
+        assert not faltan, (pagina.name, faltan)
