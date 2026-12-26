@@ -4,6 +4,19 @@ import { cruza, desplazar, fechaFin, fechaInicio, ultimo } from "./series.js";
 export const RANGOS = { "1M": ["1 mes", 1], "3M": ["3 meses", 3], "6M": ["6 meses", 6], EA: ["Este año", 0], "1A": ["1 año", 12], "2A": ["2 años", 24], "3A": ["3 años", 36], "5A": ["5 años", 60], "10A": ["10 años", 120], TODO: ["Todo", 0] };
 const MINIMO = { A: 5, T: 4, M: 3, S: 4, D: 5 }; // observaciones que se muestran aunque el rango sea más corto
 
+const FECHA = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+/** Lee el periodo de una dirección: ?r=5A, o ?desde=2020-01&hasta=2021-12. */
+export function rangoDeUrl(q, claves, inicial) {
+  const [desde, hasta] = ["desde", "hasta"].map((k) => (FECHA.test(q.get(k) ?? "") ? q.get(k) : ""));
+  if (desde && hasta) return desde <= hasta ? { desde, hasta } : { desde: hasta, hasta: desde };
+  return { clave: claves.includes(q.get("r")) ? q.get("r") : inicial };
+}
+/** Lo contrario: los parámetros que reproducen el periodo. */
+export function rangoAUrl(rango) {
+  const dia = (t) => new Date(t).toISOString().slice(0, 10);
+  return rango.t0 !== undefined ? { desde: dia(rango.t0), hasta: dia(rango.t1) } : rango.clave ? { r: rango.clave } : Object.fromEntries(["desde", "hasta"].filter((k) => rango[k]).map((k) => [k, rango[k]]));
+}
+
 /** Límites [t0, t1] en milisegundos de un rango, contados hacia atrás desde t (el último dato). */
 export function limites(rango, t) {
   if (rango.t0 !== undefined) return [rango.t0, rango.t1];

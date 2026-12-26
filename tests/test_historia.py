@@ -36,3 +36,17 @@ def test_nada_anterior_a_2000(tmp_path):
     assert [p for p, _ in almacen.leer("series/x.json", tmp_path)["datos"]] == ["2000", "2001"]
     for ficha in almacen.leer("catalogo.json")["series"]:
         assert ficha["desde"] >= "2000", ficha["id"]
+
+
+def test_novedades_una_por_serie_y_45_dias(monkeypatch, tmp_path):
+    monkeypatch.setattr(almacen, "RAIZ", tmp_path)
+    hoy = date(2026, 12, 24)
+    actualizar.anotar_novedades([{"fecha": "2026-12-20", "id": "a", "periodo": "2026-10"}, {"fecha": "2026-10-01", "id": "vieja", "periodo": "2026-08"}], hoy)
+    actualizar.anotar_novedades([{"fecha": "2026-12-24", "id": "a", "periodo": "2026-11"}], hoy)
+    assert almacen.leer("novedades.json")["novedades"] == [{"fecha": "2026-12-24", "id": "a", "periodo": "2026-11"}]
+    reg = actualizar.Registro(hoy)
+    s = {"id": "b", "nombre": "B", "unidad": "u", "tipo": "nivel", "frecuencia": "M", "datos": [["2026-09", 1], ["2026-10", 2]]}
+    reg.guardar("bcedata", s)
+    assert reg.novedades == []  # una serie que recién entra al portal no es una novedad
+    reg.guardar("bcedata", {**s, "datos": [*s["datos"], ["2026-11", 3]]})
+    assert reg.novedades == [{"fecha": "2026-12-24", "id": "b", "periodo": "2026-11"}]

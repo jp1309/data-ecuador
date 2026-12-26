@@ -1,7 +1,8 @@
 import { conVacios, empalmeVisible, html, temporal } from "./grafico.js";
 import { $, avisoAtraso, cambios, color, datos, fallo, fecha, fichaUrl, inicial, lineaCambio, lista, serie, valorTexto, vigencia } from "./marco.js";
 import { decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
-import { control, recortar } from "./tiempo.js";
+import { pintarNovedades } from "./novedades.js";
+import { control, rangoAUrl, rangoDeUrl, recortar } from "./tiempo.js";
 
 const graficos = [];
 function indicador({ titulo, serie: s, apoyo }) {
@@ -40,13 +41,15 @@ async function miLista() {
 }
 
 try {
-  const [portada, sectores, estado, catalogo] = await Promise.all(["portada.json", "sectores.json", "estado.json", "catalogo.json"].map(datos));
+  const [portada, sectores, estado, catalogo, { novedades }] = await Promise.all(["portada.json", "sectores.json", "estado.json", "catalogo.json", "novedades.json"].map(datos));
   $("#cinta").replaceChildren(...portada.cinta.map(enCinta));
   $("#indicadores").replaceChildren(...portada.grupos.map((g) => html("section", { clase: "grupo" }, html("h2", {}, g.nombre), html("div", { clase: "indicadores" }, ...g.indicadores.map(indicador)))));
   const todas = portada.grupos.flatMap((g) => g.indicadores.map((i) => i.serie)).filter(Boolean), aviso = html("p", { clase: "unidad aviso-periodo", role: "status" });
+  const CLAVES = ["3M", "6M", "1A", "3A", "5A", "TODO"], deEnlace = rangoDeUrl(new URLSearchParams(location.search), CLAVES, "3A");
   let turno = 0;
   const elegir = async (rango) => {
-    const mio = ++turno;
+    const mio = ++turno, q = new URLSearchParams(rango.clave === "3A" ? {} : rangoAUrl(rango)).toString();
+    history.replaceState(null, "", q ? `?${q}` : location.pathname);
     try {
       const completas = await Promise.all(graficos.map((g) => (g.alcanza(rango) ? null : serie(g.id))));
       if (mio !== turno) return; // ya se eligió otro periodo
@@ -54,14 +57,15 @@ try {
       aviso.textContent = ["3M", "6M", "1A", "3A"].includes(rango.clave) ? "Los indicadores trimestrales muestran al menos cuatro trimestres y los anuales, cinco años." : "";
     } catch (e) { console.error(e); if (mio === turno) aviso.textContent = "No se pudo cargar la historia completa. Intente de nuevo."; }
   };
-  $("#rango").replaceChildren(html("span", { clase: "rotulo" }, "Periodo de los gráficos"), control({ claves: ["3M", "6M", "1A", "3A", "5A", "TODO"], inicial: "3A", fechas: "emergente", alCambiar: elegir,
+  $("#rango").replaceChildren(html("span", { clase: "rotulo" }, "Periodo de los gráficos"), control({ claves: CLAVES, inicial: deEnlace, fechas: "emergente", alCambiar: elegir,
     min: Math.min(...todas.map((s) => fechaInicio(s.desde))), max: Math.max(...todas.map((s) => fechaFin(ultimo(s.datos).periodo))) }).nodo, aviso);
-  await elegir({ clave: "3A" });
+  await elegir(deEnlace);
   $("#sectores").replaceChildren(...sectores.sectores.map((s) => html("li", {}, html("a", { href: `sector.html?id=${s.id}`, style: `--color:${color(s.id)}` }, html("strong", {}, s.nombre), html("span", {}, s.descripcion)))));
   const atrasadas = catalogo.series.filter((s) => s.atraso).length, mal = estado.fuentes.filter((f) => f.estado !== "ok");
   $("#pulso").replaceChildren(html("span", {}, "Última consulta: ", html("strong", {}, fecha(estado.generado))),
     html("span", {}, html("strong", {}, String(catalogo.series.length)), " series publicadas"),
     html("span", {}, html("a", { href: "calendario.html#atrasos" }, atrasadas ? `${atrasadas} con dato atrasado` : "Ninguna con dato atrasado")),
     ...(mal.length ? [html("span", {}, html("a", { href: "metodologia.html#estado" }, `${mal.length} fuente${mal.length > 1 ? "s" : ""} con problemas en la última consulta`))] : []));
+  pintarNovedades($("#novedades"), novedades, catalogo.series, sectores.sectores, 6);
   await miLista();
 } catch (e) { fallo($("#indicadores"), e); }

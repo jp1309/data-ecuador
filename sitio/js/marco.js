@@ -1,6 +1,6 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
-import { ausente, consultar } from "./buscador.js";
-import { comparacion, conVacios, empalmeVisible, html, redibujar, temporal } from "./grafico.js";
+import { ausente, consultar, limpio } from "./buscador.js";
+import { altura, comparacion, conVacios, empalmeVisible, html, redibujar, temporal } from "./grafico.js";
 import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
 import { extremos, recortar } from "./ventana.js";
 
@@ -17,6 +17,14 @@ export const serie = async (id) => {
   const ficha = c.series.find((x) => x.id === id);
   return { ...s, atraso: ficha?.atraso, consultado: ficha?.consultado, flujo: ficha?.flujo, proximo: ficha?.proximo };
 };
+/** Montos en dólares corrientes de fuentes internas: tiene sentido descontarles la inflación del país. */
+const conInflacion = (s) => ["fiscal", "dinero", "empleo", "actividad"].includes(s.sector) && "MT".includes(s.frecuencia) && ["millones de USD", "USD por mes"].includes(s.unidad) && !/real/.test(s.nombre);
+export async function conPrecios(series) {
+  if (!series.some(conInflacion)) return series;
+  const { datos: ipc } = await datos("series/ipc.json");
+  return series.map((s) => (conInflacion(s) ? { ...s, ipc } : s));
+}
+export const NOTA_REAL = "Valores reales: se descuenta la inflación con el índice de precios al consumidor (IPC) general del INEC.";
 export const $ = (q) => document.querySelector(q);
 export const color = (sector) => `var(--${sector})`;
 export const PALETA = [1, 2, 3, 4, 5].map((n) => `var(--serie-${n})`);
@@ -40,8 +48,19 @@ export async function descargar(formato, series, nombre, op = {}) {
   const { csv, excel } = await import("./exportar.js");
   const hoy = new Date().toISOString().slice(0, 10);
   if (formato === "csv") guardar(`${nombre}.csv`, csv(op.transformadas ?? series.map((s) => ({ ...s, datosT: s.datos, unidadT: s.unidad }))), "text/csv;charset=utf-8");
-  else guardar(`${nombre}.xlsx`, excel(series, { hoy, bases: op.bases ?? {} }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  else guardar(`${nombre}.xlsx`, excel(await conPrecios(series), { hoy, bases: op.bases ?? {} }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
+
+/** Botones de compartir, iguales en todos los gráficos. `op()` describe la imagen en el momento de pedirla. */
+export const botonImagen = (op, clase) => html("button", { type: "button", clase, onclick: async (ev) => {
+  const b = ev.currentTarget, antes = b.textContent; b.disabled = true;
+  try { const { descargarImagen } = await import("./imagen.js"); await descargarImagen(op()); } catch (e) { console.error(e); b.textContent = "No se pudo crear"; setTimeout(() => (b.textContent = antes), 2500); } finally { b.disabled = false; }
+} }, clase ? "Descargar imagen" : "Imagen");
+export const botonEnlace = (direccion, clase) => html("button", { type: "button", clase, onclick: async (ev) => {
+  const b = ev.currentTarget, antes = b.textContent, u = new URL(direccion(), location.href).href;
+  try { await navigator.clipboard.writeText(u); b.textContent = "Enlace copiado"; setTimeout(() => (b.textContent = antes), 2000); } catch { prompt("Copie este enlace:", u); }
+} }, "Copiar enlace");
+export const ancla = (t) => limpio(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 /** Lista personal del visitante: vive solo en su navegador. */
 export const lista = {
@@ -119,14 +138,16 @@ export function figura(panel, sector, catalogo) {
   const cuerpo = html("figure", { clase: `panel${panel.forma === "tabla" || panel.forma === "comparacion" && ids.length > 12 ? " ancha" : ""}` }, titulo, ...Object.values(partes));
   if (!fichas.length) return { nodo: cuerpo, periodo() {} };
 
-  const archivo = panel.titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+  const archivo = ancla(panel.titulo);
+  cuerpo.id = archivo;
+  if (panel.forma !== "tabla") partes.caja.style.minHeight = `${Math.max(innerWidth < 700 ? altura(300) : altura(600), panel.forma === "comparacion" ? (ids.length > 12 && innerWidth > 1000 ? ids.length / 2 : ids.length) * 24 : 0)}px`; // reserva el lugar: la página no salta al cargar
   const bajar = (f) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await descargar(f, await Promise.all(ids.map(serie)), archivo); } finally { b.disabled = false; } };
   const lugarTabla = html("div"), boton = html("button", { type: "button", "aria-expanded": "false" }, "Ver tabla");
-  let series = null, pedido = null, verTabla = () => null;
+  let series = null, pedido = null, verTabla = () => null, pintarEn = () => { throw new Error("Sin datos para dibujar"); };
   const refrescar = () => lugarTabla.replaceChildren(...(boton.getAttribute("aria-expanded") === "true" ? [verTabla()].filter(Boolean) : []));
   boton.addEventListener("click", () => { const abrir = boton.getAttribute("aria-expanded") === "false"; boton.setAttribute("aria-expanded", String(abrir)); boton.textContent = abrir ? "Ocultar tabla" : "Ver tabla"; refrescar(); });
-  partes.final.append(html("div", { clase: "acciones" }, panel.forma === "tabla" ? null : boton, html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
-    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador")), lugarTabla);
+  partes.final.append(html("div", { clase: "acciones" }, panel.forma === "tabla" ? null : boton, panel.forma === "tabla" ? null : botonImagen(() => ({ titulo: panel.titulo, unidad: partes.unidad.textContent, vigencia: partes.vigencia.textContent, leyenda: partes.clave, pie: partes.pie, dibujar: pintarEn, archivo: `data-ecuador-${archivo}` })), html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
+    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador"), botonEnlace(() => `${location.pathname}${location.search}#${archivo}`)), lugarTabla);
 
   const sinDatos = () => { const p = series.map((s) => s.datos.find((d) => d[1] !== null)[0]).sort((a, b) => fechaFin(a) - fechaFin(b))[0]; return vacio(`Sin datos en el periodo elegido. Esta información empieza en ${nombrePeriodo(p)}.`); };
   const cambiarVigencia = (v) => { const n = vigencia(series, v); partes.vigencia.replaceWith(n); partes.vigencia = n; };
@@ -140,7 +161,7 @@ export function figura(panel, sector, catalogo) {
       const ahora = nombrePeriodo(fin, true), entonces = ini && nombrePeriodo(ini, true);
       cambiarVigencia([]);
       partes.clave.replaceChildren(html("li", {}, muestra(tono, "barra"), `Barra: ${ahora}`), entonces ? html("li", {}, muestra("var(--tinta)", "marca"), `Marca: ${entonces}`) : "");
-      comparacion(partes.caja, filas, tono, { etiqueta: `${panel.titulo}, ${ahora}${entonces ? ` y ${entonces}` : ""}`, ahora: nombrePeriodo(fin), entonces: ini && nombrePeriodo(ini) });
+      (pintarEn = (caja) => comparacion(caja, filas, tono, { etiqueta: `${panel.titulo}, ${ahora}${entonces ? ` y ${entonces}` : ""}`, ahora: nombrePeriodo(fin), entonces: ini && nombrePeriodo(ini) }))(partes.caja);
       verTabla = () => html("div", { clase: "tabla" }, html("table", {}, html("thead", {}, html("tr", {}, html("th", { scope: "col" }, "Serie"), html("th", { scope: "col", clase: "num" }, nombrePeriodo(fin)), ini ? html("th", { scope: "col", clase: "num" }, nombrePeriodo(ini)) : null)),
         html("tbody", {}, ...filas.map((f) => html("tr", {}, html("th", { scope: "row" }, f.serie.nombre), html("td", { clase: "num" }, numero(f.valor, decimales(f.serie))), ini ? html("td", { clase: "num" }, f.antes === null ? "" : numero(f.antes, decimales(f.serie))) : null)))));
     } else {
@@ -153,7 +174,7 @@ export function figura(panel, sector, catalogo) {
           const u = ultimo(puntos[i]);
           return html("li", {}, muestra(colores[i]), `${s.corto} `, html("strong", {}, u ? valorTexto(s, u.valor) : "sin dato"));
         }), ...avisoVacios(series.map((s, i) => ({ ...s, puntos: puntos[i] })), panel.forma));
-        temporal(partes.caja, series.map((s, i) => ({ ...s, puntos: puntos[i], color: colores[i] })), { forma: panel.forma, etiqueta: `${panel.titulo}. ${partes.unidad.textContent} ${partes.vigencia.textContent}` });
+        (pintarEn = (caja) => temporal(caja, series.map((s, i) => ({ ...s, puntos: puntos[i], color: colores[i] })), { forma: panel.forma, etiqueta: `${panel.titulo}. ${partes.unidad.textContent} ${partes.vigencia.textContent}`, alto: caja === partes.caja ? undefined : 400 }))(partes.caja);
       }
       verTabla = () => tabla(series, puntos);
     }

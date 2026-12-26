@@ -90,3 +90,13 @@ test("un cambio de metodología no se compara ni se suma con el tramo anterior",
   assert.notEqual(en("var_suma12", "2013-12"), null);
   assert.equal(en("base100", "2011-12", "2012-01"), null);
 });
+
+test("los valores reales descuentan la inflación con el índice del periodo", () => {
+  const ipc = [["2024-01", 100], ["2024-02", 100], ["2024-03", 100], ["2025-01", 110], ["2025-02", 110], ["2025-03", 110]], red = (v) => (v === null ? null : Math.round(v * 1e6) / 1e6);
+  const m = { tipo: "nivel", frecuencia: "M", unidad: "millones de USD", ipc, datos: [["2023-12", 5], ["2024-01", 100], ["2025-01", 121], ["2025-03", 50]] };
+  assert.deepEqual(transformar(m, "real").datosT.map((d) => red(d[1])), [null, 110, 121, 50]);
+  assert.equal(transformar(m, "real").unidadT, "millones de USD de marzo de 2025");
+  assert.equal(red(transformar(m, "var_real").datosT[2][1]), 10); // 21 % nominal con 10 % de inflación
+  assert.equal(red(transformar({ ...m, frecuencia: "T", datos: [["2024-T1", 100]] }, "real").datosT[0][1]), 110);
+  assert.equal(transformar({ ...m, ipc: undefined }, "real"), null);
+});

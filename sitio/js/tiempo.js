@@ -3,7 +3,7 @@ import { html } from "./grafico.js";
 import { nombrePeriodo } from "./series.js";
 import { RANGOS, limites } from "./ventana.js";
 
-export { RANGOS, extremos, limites, recortar } from "./ventana.js";
+export { RANGOS, extremos, limites, rangoAUrl, rangoDeUrl, recortar } from "./ventana.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
