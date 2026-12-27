@@ -10,6 +10,7 @@ on:
         required: false
 permissions:
   contents: write
+  issues: write  # para avisar si una fuente deja de actualizarse
 concurrency:
   group: datos
   cancel-in-progress: false
@@ -48,3 +49,9 @@ jobs:
         run: |
           echo "::error::Ninguna fuente se pudo leer. El sitio conserva los últimos datos válidos."
           exit 1
+      - name: Avisar si una fuente lleva dos días con problemas
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTADO: ${{ job.status }}
+        run: python -m descarga.aviso "$RESULTADO"

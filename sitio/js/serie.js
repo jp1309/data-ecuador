@@ -1,6 +1,6 @@
 // Ficha de una serie: valor, gráfico con filtro de tiempo, estadísticas, datos recientes y series cercanas.
 import { empalmeVisible, html, navegador, temporal } from "./grafico.js";
-import { $, avisoAtraso, botonEnlace, botonImagen, cambios, color, conPrecios, datos, descargar, fallo, fecha, fichaUrl, inicial, lista, NOTA_REAL, pieFuente, serie, valorTexto } from "./marco.js";
+import { $, avisoAtraso, botonEnlace, botonImagen, cambios, canonica, color, conPrecios, consultaDe, datos, descargar, direccionPropia, fallo, fecha, fichaUrl, idDePagina, inicial, lista, NOTA_REAL, pieFuente, serie, valorTexto } from "./marco.js";
 import { FRECUENCIAS, admite, cambio, conSigno, cruza, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, limites, rangoAUrl, rangoDeUrl, recortar } from "./tiempo.js";
 
@@ -10,10 +10,10 @@ const url = new URLSearchParams(location.search), ultimoPrimero = (s) => s.datos
 
 try {
   const [{ series: catalogo }, { sectores }] = await Promise.all([datos("catalogo.json"), datos("sectores.json")]);
-  const ficha = catalogo.find((s) => s.id === url.get("id"));
+  const ficha = catalogo.find((s) => s.id === idDePagina());
   if (!ficha) { $("#contenido").replaceChildren(html("p", { clase: "ancho mensaje" }, "Esa serie no existe en el portal. Use el buscador para encontrar otra.")); throw null; }
   const [s] = await conPrecios([await serie(ficha.id)]), r = resumen(s), sector = sectores.find((x) => x.id === s.sector), tono = color(s.sector);
-  document.title = `${s.nombre} | Data Ecuador`; document.body.style.setProperty("--color", tono);
+  canonica("serie", s.id); document.title = `${s.nombre} | Data Ecuador`; document.body.style.setProperty("--color", tono);
   $("#migas").replaceChildren(html("a", { href: `sector.html?id=${sector.id}` }, sector.nombre));
   $("h1").textContent = s.nombre;
   const seguir = html("button", { type: "button", clase: "boton claro", onclick: () => pintarSeguir(lista.alternar(s.id)) });
@@ -26,7 +26,7 @@ try {
   const estado = { modo: admite[url.get("modo")]?.(s) ? url.get("modo") : "nivel", rango: rangoDeUrl(url, CLAVES[s.frecuencia], { D: "1A", S: "1A", M: "5A", T: "5A", B: "TODO", A: "TODO" }[s.frecuencia]) };
   let t = transformar(s, estado.modo);
   const fin = () => fechaFin(ultimo(t.datosT).periodo);
-  let pintarEn;
+  let pintarEn, compartir;
   function dibujar() {
     const puntos = recortar(t, estado.rango, { datos: t.datosT }), con = puntos.filter((d) => d[1] !== null);
     pintarEn = (caja, alto) => temporal(caja, [{ ...t, unidad: t.unidadT, puntos, color: tono }], { alto: alto ?? Math.max(270, Math.min(430, innerWidth * 0.42)), area: s.tipo !== "saldo" && estado.modo === "nivel", forma: s.tipo === "saldo" && s.frecuencia !== "D" && estado.modo === "nivel" && con.length < 130 ? "barras" : "linea", etiqueta: `${s.nombre}. ${t.unidadT}` });
@@ -34,8 +34,9 @@ try {
     const [a, b] = [con[0], con.at(-1)], c = a && b && con.length > 1 && estado.modo === "nivel" && admite.var_previa(s) && !cruza(s, a[0], b[0]) ? cambio(s, b[1], a[1]) : null;
     $("#ventana").replaceChildren(`${inicial(t.unidadT)}. `, a ? `${inicial(nombrePeriodo(a[0]))} a ${nombrePeriodo(b[0])}. ` : "", c ? html("strong", {}, `Cambio en el periodo mostrado: ${conSigno(c.valor, c.unidad === "%" ? 1 : decimales(s))} ${c.unidad}`) : "", empalmeVisible({ ...s, puntos: con }) ? ` Línea vertical: ${s.empalme.texto}.` : "", /real/.test(estado.modo) ? ` ${NOTA_REAL}` : "");
     if (estado.rango.clave) { const [x0, x1] = limites(estado.rango, fin()); ventana(x0, x1); }
-    const q = new URLSearchParams({ id: s.id, ...(estado.modo !== "nivel" ? { modo: estado.modo } : {}), ...rangoAUrl(estado.rango) });
-    history.replaceState(null, "", `?${q}`);
+    const q = { ...(estado.modo !== "nivel" ? { modo: estado.modo } : {}), ...rangoAUrl(estado.rango) };
+    compartir = direccionPropia("serie", s.id, q);
+    history.replaceState(null, "", consultaDe(s.id, q));
   }
   const mando = control({ claves: CLAVES[s.frecuencia], inicial: estado.rango, tipo: "SD".includes(s.frecuencia) ? "dia" : "mes", min: fechaInicio(ultimoPrimero(s)), max: fechaFin(r.periodo), alCambiar: (rango) => {
     estado.rango = rango;
@@ -72,7 +73,7 @@ try {
   $(".descargas").append(botonImagen(() => {
     const puntos = recortar(t, estado.rango, { datos: t.datosT }).filter((d) => d[1] !== null), e = empalmeVisible({ ...s, puntos });
     return { titulo: s.nombre, unidad: `${inicial(t.unidadT)}.`, vigencia: puntos.length ? `${inicial(nombrePeriodo(puntos[0][0]))} a ${nombrePeriodo(puntos.at(-1)[0])}.${e ? ` Línea vertical: ${e.texto}.` : ""}` : "", pie: pieFuente([/real/.test(estado.modo) ? { ...s, nota: `${s.nota} ${NOTA_REAL}`.trim() } : s]), dibujar: (caja) => pintarEn(caja, 400), archivo: `data-ecuador-${s.id}` };
-  }, "boton claro"), botonEnlace(() => location.href, "boton claro"));
+  }, "boton claro"), botonEnlace(() => compartir, "boton claro"));
   $("#xlsx").onclick = () => descargar("xlsx", [s], `data-ecuador-${s.id}`);
 
   // Series del mismo cuadro o panel, primero las que comparten gráfico.

@@ -1,15 +1,16 @@
 import { html } from "./grafico.js";
-import { $, color, datos, fallo, fichaUrl, figura, valorTexto } from "./marco.js";
+import { $, canonica, color, consultaDe, datos, fallo, fichaUrl, figura, idDePagina, valorTexto } from "./marco.js";
 import { fechaFin, fechaInicio, nombrePeriodo, ultimo } from "./series.js";
 import { control, rangoAUrl, rangoDeUrl } from "./tiempo.js";
 
 const FRANJA = { actividad: "#174f86", precios: "#97380c", empleo: "#045c4b", externo: "#4730a8", petroleo: "#6d4900", fiscal: "#862852", dinero: "#0b5a18", riesgo: "#932024" };
 try {
   const { sectores } = await datos("sectores.json");
-  const actual = sectores.find((s) => s.id === new URLSearchParams(location.search).get("id")) ?? sectores[0];
+  const actual = sectores.find((s) => s.id === idDePagina()) ?? sectores[0];
   document.title = `${actual.nombre} | Data Ecuador`;
   document.body.style.setProperty("--color", color(actual.id));
   document.body.style.setProperty("--color-franja", FRANJA[actual.id]);
+  canonica("sector", actual.id);
   $("h1").textContent = actual.nombre; $("#descripcion").textContent = actual.descripcion;
   $("#pestanas").replaceChildren(...sectores.map((s) => html("li", {}, html("a", { href: `sector.html?id=${s.id}`, "aria-current": s.id === actual.id ? "page" : null }, s.nombre))));
   const pestana = $("#pestanas [aria-current]"); pestana.closest("ul").scrollLeft = pestana.offsetLeft - 60;
@@ -44,7 +45,7 @@ try {
   const T = Math.max(...usadas.map((s) => fechaFin(ultimo(s.ultimos).periodo))), T0 = Math.min(...usadas.map((s) => fechaInicio(s.desde)));
   const CLAVES = ["3M", "6M", "1A", "3A", "5A", "10A", "TODO"], inicial = rangoDeUrl(new URLSearchParams(location.search), CLAVES, "5A");
   const elegir = (rango) => {
-    history.replaceState(null, "", `?${new URLSearchParams({ id: actual.id, ...(rango.clave === "5A" ? {} : rangoAUrl(rango)) })}${location.hash}`); // el enlace guarda el periodo
+    history.replaceState(null, "", `${consultaDe(actual.id, rango.clave === "5A" ? {} : rangoAUrl(rango))}${location.hash}`); // el enlace guarda el periodo
     figuras.forEach((f) => f.periodo(rango, T));
   };
   $("#rango").replaceChildren(control({ claves: CLAVES, inicial, min: T0, max: T, alCambiar: elegir }).nodo);
