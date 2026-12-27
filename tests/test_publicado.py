@@ -81,9 +81,9 @@ def test_identidades_contables():
 @pytest.mark.control
 @pytest.mark.parametrize("id_,periodo,valor", [
     ("reservas-mensual", "2026-11", 10565.87), ("crudo-oriente", "2026-10", 90.84), ("produccion-petrolera", "2026-10", 448.7),
-    ("riesgo-pais", "2026-11", 587.25), ("pib-trimestral", "2026-T2", -1.3)])
+    ("riesgo-pais", "2026-11", 587.25), ("pib-trimestral", "2026-T3", 2.3), ("pib-interanual", "2026-T3", 5.3)])
 def test_valores_de_control(id_, periodo, valor):
-    """Valores entregados por el autor, consultados el 23 de diciembre de 2026. El BCE puede revisarlos."""
+    """Valores entregados por el autor, consultados el 23 de diciembre de 2026, y PIB del tercer trimestre según la presentación del BCE. El BCE puede revisarlos."""
     decimales = len(str(valor).split(".")[1])
     assert round(dict(leer(f"series/{id_}.json")["datos"])[periodo], decimales) == valor
 

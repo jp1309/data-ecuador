@@ -2,7 +2,7 @@
 
 Uso: python -m descarga.actualizar          consulta lo que toca hoy según descarga/agenda.py
      python -m descarga.actualizar todo     consulta todas las fuentes
-     python -m descarga.actualizar bcedata semanal indicadores imaec inec sri calendario   solo esas, completas
+     python -m descarga.actualizar bcedata cnt semanal indicadores imaec inec sri calendario   solo esas, completas
      python -m descarga.actualizar plan     muestra qué toca hoy, sin consultar
      python -m descarga.actualizar indices  rehace los índices, sin consultar
 El código de salida es 0 aunque falle una fuente: el sitio sigue mostrando el último dato válido y lo
@@ -14,8 +14,8 @@ import sys
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
-from . import agenda, almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
-from .catalogo import (AMBITOS, BCE, BUSCADAS, CARTERA, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, INEC, MAPA, NOTA_CANASTA, NOTA_CARTERA, NOTA_POBREZA, POBREZA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
+from . import agenda, almacen, bcedata, calendario, cnt, imaec, indicadores, inec, periodos, semanal, sri
+from .catalogo import (AMBITOS, BCE, BUSCADAS, CARTERA, CINTA, CNT, CNT_INDUSTRIAS, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, INEC, MAPA, NOTA_CANASTA, NOTA_CARTERA, NOTA_POBREZA, POBREZA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
                        SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
 
@@ -25,6 +25,7 @@ FUENTES = {
     "bcedata": ("BCEData, Banco Central del Ecuador (BCE)", bcedata.PORTAL),
     "semanal": ("Reporte Monetario Semanal, Banco Central del Ecuador (BCE)", semanal.INDICE),
     "indicadores": ("Indicadores diarios, Banco Central del Ecuador (BCE)", indicadores.PORTAL),
+    "cnt": ("Cuentas nacionales trimestrales, Banco Central del Ecuador (BCE)", cnt.INDICE),
     "imaec": ("Indicador Mensual de Actividad Económica (IMAEc), Banco Central del Ecuador (BCE)", imaec.INDICE),
     "inec": ("Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC)", f"{inec.SITIO}/estadisticas-laborales-enemdu/"),
     "sri": ("Datos abiertos, Servicio de Rentas Internas (SRI)", sri.PORTAL),
@@ -233,6 +234,17 @@ def series_indicadores(reg: Registro) -> None:
                                             "datos": [[p, v * f] for p, v in datos[x["id"]]]}, rango=x.get("rango"))
 
 
+def series_cnt(reg: Registro) -> None:
+    datos = cnt.descargar(CNT_INDUSTRIAS)
+    for clave, id_, nombre, corto in CNT:
+        anual = clave == "pib-interanual"
+        reg.guardar("cnt", {"id": id_, "nombre": nombre, "corto": corto, "tipo": "tasa", "dif": PP, "sector": "actividad", "frecuencia": "T",
+                            "unidad": "% frente al mismo trimestre del año anterior" if anual else "% frente al trimestre anterior",
+                            "nota": "Índice de volumen encadenado, con ajuste estacional. " + ("" if anual else "No es la variación anual. ") + "Cada edición revisa los trimestres del año en curso.",
+                            "fuente": BCE, "fuente_url": cnt.INDICE, "cuadro": "Cuentas nacionales trimestrales, " + ("valor agregado bruto por industrias" if clave.startswith("industria-") else "oferta y utilización"),
+                            "datos": datos[clave]}, rango=(-60, 60) if anual else (-90, 400))
+
+
 def series_imaec(reg: Registro) -> None:
     datos = imaec.descargar()
     for clave, id_, nombre, corto, tipo in IMAEC:
@@ -293,7 +305,7 @@ def reglas() -> dict[str, tuple[str | None, int]]:
     r |= {v[0]: (None, 45) for v in CARTERA.values()} | {k: (None, 60) for k in POBREZA} | {"canasta-basica": (None, 15)}
     r["reservas"] = ("Reporte de Datos Monetario Semanal", 12)
     r |= {x["id"]: (x.get("publicacion"), x["rezago"]) for x in INDICADORES}
-    r |= {x[1]: ("Reporte del IMAEc", 90) for x in IMAEC}
+    r |= {x[1]: ("Reporte del IMAEc", 90) for x in IMAEC} | {x[1]: ("Reporte de las Cuentas Nacionales Trimestrales", 100) for x in CNT}
     return r
 
 
@@ -307,6 +319,7 @@ def unidades() -> dict[str, dict]:
     for x in INDICADORES:
         u.setdefault(f"indicadores:{x['archivo']}:{x['frecuencia']}", dict(frecuencia=x["frecuencia"], publicacion=x.get("publicacion"), ids=[]))["ids"].append(x["id"])
     u["semanal"] = dict(frecuencia="S", publicacion="Reporte de Datos Monetario Semanal", ids=["reservas"], desde=1)
+    u["cnt"] = dict(frecuencia="T", publicacion="Reporte de las Cuentas Nacionales Trimestrales", ids=[x[1] for x in CNT])
     u["imaec"] = dict(frecuencia="M", publicacion="Reporte del IMAEc", ids=[x[1] for x in IMAEC])
     u["inec:mensual"] = dict(frecuencia="M", publicacion=None, ids=[f"{k}-{a}" for k in EMPLEO for a in AMBITOS], desde=15)
     u["inec:trimestral"] = dict(frecuencia="T", publicacion=None, ids=[f"{k}-{d}-t" for k in EMPLEO_T for d in DOMINIOS])
@@ -419,7 +432,7 @@ def main(pedidas: list[str]) -> int:
     for clave, tarea in tareas.items():
         if clave in consultadas:
             tarea(reg)
-    for clave, tarea in (("semanal", series_semanales), ("imaec", series_imaec)):
+    for clave, tarea in (("semanal", series_semanales), ("cnt", series_cnt), ("imaec", series_imaec)):
         if clave in consultadas:
             with reg.consultando(clave):
                 tarea(reg)

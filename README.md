@@ -26,7 +26,7 @@ Consulta solo lo que toca hoy según la frecuencia de cada dato (`descarga/agend
 python3 -m descarga.actualizar plan
 ```
 
-Para consultar todo, use `todo` en lugar de `plan`. Para una sola fuente, use su nombre: `bcedata`, `semanal`, `indicadores`, `imaec`, `inec`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
+Para consultar todo, use `todo` en lugar de `plan`. Para una sola fuente, use su nombre: `bcedata`, `cnt`, `semanal`, `indicadores`, `imaec`, `inec`, `sri` o `calendario`. La consulta completa tarda varios minutos porque hace pausas entre pedidos.
 
 ## Pruebas
 

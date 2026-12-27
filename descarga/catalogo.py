@@ -128,17 +128,6 @@ DIVISIONES = [
 # el calendario del BCE que fija cuándo debía salir el dato; rezago son los días de espera tras el fin
 # del periodo cuando el calendario no cubre el cuadro.
 CUADROS = [
-    dict(grupo=95, frecuencia="Trimestral", unidad_bce="Porcentaje", sector="actividad", tipo="tasa", dif=PP,
-         unidad="% frente al trimestre anterior", publicacion="Reporte de las Cuentas Nacionales Trimestrales", rezago=100, rango=(-90, 400),
-         nota="Variación trimestral de índices de volumen encadenados, con ajuste estacional. No es la variación anual.",
-         series=[
-             s(3964, "Producto Interno Bruto", "pib-trimestral", "Producto interno bruto (PIB), variación trimestral", "PIB"),
-             s(3965, "Gasto de Consumo Final Hogares", "consumo-hogares-trimestral", "Consumo de los hogares, variación trimestral", "Consumo de hogares"),
-             s(3966, "Gasto de Consumo Final Gobierno", "consumo-gobierno-trimestral", "Consumo del gobierno, variación trimestral", "Consumo del gobierno"),
-             s(3967, "Formación Bruta", "inversion-trimestral", "Formación bruta de capital fijo, variación trimestral", "Inversión fija"),
-             s(3968, "Exportaciones", "exportaciones-trimestral", "Exportaciones en volumen, variación trimestral", "Exportaciones"),
-             s(3969, "Importaciones", "importaciones-trimestral", "Importaciones en volumen, variación trimestral", "Importaciones"),
-             *[s(3970 + i, e, f"trimestral-{k}", f"{n}, variación trimestral", c) for i, (e, k, n, c) in enumerate(INDUSTRIAS)]]),
     dict(grupo=90, frecuencia="Anual", unidad_bce="Millones de USD encadenados de volumen con año de referencia 2018 , 2018=100",
          sector="actividad", tipo="nivel", unidad="millones de USD encadenados de 2018", rezago=290,
          nota="Volumen encadenado con año de referencia 2018.",
@@ -532,9 +521,6 @@ INDICADORES = [
          medida="Porcentaje", unidad=PCT, tipo="tasa", dif=PP, sector="riesgo", habiles=True, rezago=8, rango=(-5, 30), nota=HABILES + "SOFR: Secured Overnight Financing Rate."),
     dict(id="oro-diario", nombre="Precio internacional del oro, dato diario", corto="Oro", archivo="datos_formulario.json", indicador="Precio del Oro Spot", frecuencia="D",
          medida="USD / Onza Troy", unidad="USD por onza troy", tipo="nivel", sector="externo", habiles=True, rezago=8, rango=(100, 20000), nota=HABILES.strip()),
-    dict(id="pib-interanual", nombre="Producto interno bruto (PIB), variación interanual", corto="PIB interanual", archivo="datos_cna.json", indicador="Crecimiento Interanual PIB", frecuencia="T",
-         medida="Porcentaje-Trimestral", unidad="% frente al mismo trimestre del año anterior", tipo="tasa", dif=PP, sector="actividad", publicacion="Reporte de las Cuentas Nacionales Trimestrales", rezago=100, rango=(-60, 60),
-         nota="Variación del PIB real frente al mismo trimestre del año anterior. La fuente la publica con un decimal."),
     dict(_PAGOS, id="pagos-spi", nombre="Sistema de Pagos Interbancarios (SPI), monto del mes", corto="Pagos interbancarios", indicador="Sistema de Pagos Interbancarios"),
     dict(_PAGOS, id="pagos-sci", nombre="Sistema de Cobros Interbancarios (SCI), monto del mes", corto="Cobros interbancarios", indicador="Sistema de Cobros Interbancarios"),
     dict(_PAGOS, id="pagos-cheques", nombre="Cámara de Compensación de Cheques, monto del mes", corto="Cheques", indicador="Cámara de Compensación de Cheques"),
@@ -563,6 +549,21 @@ MAPA = [
 # Cinta de datos diarios en la portada.
 CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
          ("produccion-diaria", "Petróleo, miles de barriles"), ("oro-diario", "Oro, USD/onza"), ("sofr-diaria", "Tasa SOFR")]
+
+# Cuentas nacionales trimestrales: clave en descarga/cnt.py, id, nombre, corto.
+CNT = [("pib-interanual", "pib-interanual", "Producto interno bruto (PIB), variación interanual", "PIB interanual"),
+       ("pib", "pib-trimestral", "Producto interno bruto (PIB), variación trimestral", "PIB"),
+       ("consumo-hogares", "consumo-hogares-trimestral", "Consumo de los hogares, variación trimestral", "Consumo de hogares"),
+       ("consumo-gobierno", "consumo-gobierno-trimestral", "Consumo del gobierno, variación trimestral", "Consumo del gobierno"),
+       ("inversion", "inversion-trimestral", "Formación bruta de capital fijo, variación trimestral", "Inversión fija"),
+       ("exportaciones", "exportaciones-trimestral", "Exportaciones en volumen, variación trimestral", "Exportaciones"),
+       ("importaciones", "importaciones-trimestral", "Importaciones en volumen, variación trimestral", "Importaciones"),
+       *[(f"industria-{k}", f"trimestral-{k}", f"{n}, variación trimestral", c) for _, k, n, c in INDUSTRIAS]]
+# Inicio del encabezado de cada industria en el Excel. Solo la minería se llama distinto que en BCEData.
+CNT_INDUSTRIAS = {"petroleo y minas" if k == "minas" else e: f"industria-{k}" for e, k in (("agricultura", "agricultura"), ("pesca", "pesca"), ("", "minas"), ("manufactura de productos alimenticios", "manuf-alimentos"),
+                  ("manufactura de productos no", "manuf-otros"), ("refinados", "refinados"), ("suministro", "electricidad"), ("construccion", "construccion"), ("comercio", "comercio"), ("transporte", "transporte"),
+                  ("alojamiento", "alojamiento"), ("informacion", "informacion"), ("actividades financieras", "finanzas"), ("actividades inmobiliarias", "inmobiliarias"), ("actividades profesionales", "profesionales"),
+                  ("administracion", "administracion"), ("ensenanza", "ensenanza"), ("salud", "salud"), ("arte", "arte"), ("actividades de los hogares", "hogares"))}
 
 INEC = "Instituto Nacional de Estadística y Censos (INEC)"
 POBREZA = {f"pobreza-{k}": (f"Pobreza por ingresos, {t}", c) for k, t, c in (("nacional", "nacional", "Nacional"), ("urbana", "área urbana", "Urbana"), ("rural", "área rural", "Rural"))}

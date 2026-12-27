@@ -7,6 +7,7 @@ Estado comprobado el 23 de diciembre de 2026 (hora de Ecuador), desde el entorno
 | BCEData, Banco Central del Ecuador (BCE). Mismos cuadros que el boletín Información Estadística Mensual | `contenido.bce.fin.ec/wp-json/bcedata/v1` | JSON, sin documentación pública | 410 | Funciona | `descarga/bcedata.py` |
 | Reporte Monetario Semanal, BCE. Datos del Boletín Monetario Semanal | `contenido.bce.fin.ec/reporte-monetario-semanal-indices/` | Excel | 21 | Funciona, con 5 archivos vacíos en la fuente | `descarga/semanal.py` |
 | Series de datos de la portada, BCE. Datos diarios, PIB interanual y pagos | `contenido.bce.fin.ec/wp-content/uploads/ESTADISTICAS-ECONOMICAS/indicadores/` | JSON | 15 | Funciona | `descarga/indicadores.py` |
+| Cuentas nacionales trimestrales, BCE | `contenido.bce.fin.ec/boletin-de-cuentas-nacionales-trimestrales/` | Dos Excel por edición, con la serie completa | 27 | Funciona | `descarga/cnt.py` |
 | Indicador Mensual de Actividad Económica del Ecuador (IMAEc), BCE | `contenido.bce.fin.ec/imaec-cuadros-de-resultados/` | Excel | 17 | Funciona | `descarga/imaec.py` |
 | Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC) | `www.ecuadorencifras.gob.ec` | Excel, un enlace nuevo por mes o trimestre | 59 | Funciona | `descarga/inec.py` |
 | Canasta familiar básica, INEC | `www.ecuadorencifras.gob.ec/canasta/` | Excel mensual con la serie completa | 1 | Funciona | `descarga/inec.py` |
@@ -60,7 +61,6 @@ Los 25 cuadros que no se incluyen:
 
 | Grupo | Cuadro | Frecuencia | Último periodo |
 |---|---|---|---|
-| 95 | 4.3.6 Indicadores macroeconómicos trimestrales | Trimestral | T2 2026 |
 | 90 | 4.3.1 Producto interno bruto (PIB), enfoque del gasto | Anual | 2025 |
 | 91 | 4.3.2 PIB, enfoque de la producción | Anual | 2025 |
 | 86 | 4.5.4 Índice de Expectativas de la Economía | Mensual | Octubre de 2026 |
@@ -109,10 +109,11 @@ Entregados por el autor y consultados el 23 de diciembre de 2026. El BCE puede r
 | Crudo Oriente, USD por barril | Octubre de 2026 | 90,84 | 90,84 |
 | Producción petrolera, miles de barriles por día | Octubre de 2026 | 448,7 | 448,7 |
 | Riesgo país, fin de periodo, puntos básicos | Noviembre de 2026 | 587,25 | 587,25 |
-| PIB, variación frente al trimestre anterior, % | T2 2026 | -1,3 | -1,3 |
+| PIB, variación frente al trimestre anterior, % | T2 2026 | -1,3 | -1,3; revisado a -1,1 en la edición del tercer trimestre |
 
 ## Problemas conocidos de las fuentes
 
+- **BCEData se retrasa frente a los Excel.** El PIB del tercer trimestre de 2026 salió en Excel el 24 de diciembre y el 27 no estaba en BCEData ni en las series diarias. La edición anterior del Excel coincide con BCEData en los 105 trimestres de las 26 series. Por eso el PIB trimestral se lee del Excel.
 - **Reportes semanales vacíos.** Los Excel del 6 de marzo, 22 y 29 de mayo, y 5 y 12 de junio de 2026 llegan sin contenido. Los depósitos y la composición de las reservas se completan con el Boletín Monetario Semanal en PDF (`descarga/boletin.py`), solo si sus demás semanas coinciden con el Excel. El crédito por entidad y la cartera vencida de las semanas del 15 y 22 de mayo siguen sin dato.
 - **Año mal escrito.** En la hoja de reservas semanales, el 6 de febrero de 2026 figura como 2025. Se corrige con el año del bloque y se comprueba el orden de las semanas.
 - **Vehículos repetidos.** El archivo del SRI repite un vehículo cuando su trámite tiene varias fechas de proceso. En 2026 hay 568.425 filas y 459.387 códigos distintos. Se cuentan códigos. Cerca de 0,5 % de los códigos aparece también en el archivo del año siguiente.
