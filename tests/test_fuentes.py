@@ -1,5 +1,6 @@
 """Pruebas de lectura de cada fuente con muestras mínimas y ficticias, sin conexión."""
 import base64
+import io
 from datetime import date, datetime
 
 import pytest
@@ -218,3 +219,49 @@ EVENTOS = [{"nombre": "Reporte", "fecha": "2026-12-10", "periodo": "2026-11"}, {
     ("2026-09", None, {"periodo": "2026-10", "fecha": "2026-12-15", "criterio": "rezago"})])
 def test_atraso(ultimo, publicacion, esperado):
     assert atraso(ultimo, "M", date(2026, 12, 24), EVENTOS, publicacion, 45) == esperado
+
+
+# INEC: canasta y pobreza (números ficticios)
+def _bytes(libro):
+    b = io.BytesIO()
+    libro.save(b)
+    return b.getvalue()
+
+
+def test_canasta_por_anio_y_mes():
+    libro = Workbook()
+    h = libro.active
+    h.title = "1.Costo_serie"
+    h.append(["Periodo", *[m.capitalize() for m in inec.NOMBRES]])
+    h.append(["2025", *range(100, 112)]), h.append(["2026", 200, 201, "-"]), h.append(["Notas: algo 2026"])
+    d = inec.interpretar_canasta(_bytes(libro))
+    assert d[0] == ["2025-01", 100.0] and d[-1] == ["2026-02", 201.0] and len(d) == 14
+    h["B1"] = "Otro"
+    with pytest.raises(ErrorDeFuente):
+        inec.interpretar_canasta(_bytes(libro))
+
+
+def test_pobreza_junios_y_diciembres():
+    libro = Workbook()
+    libro.remove(libro.active)
+    for k, id_ in inec.HOJAS_POBREZA.items():
+        h = libro.create_sheet(k + id_[:12])
+        h.append([None, "Período", None, "Índice de Gini" if id_.startswith("gini") else "Incidencia (1)"])
+        for f in (["Junio", "  2007 (2)", "-"], [None, 2008, 0.35], [None, 2026, 0.22], ["Diciembre", 2007, 0.36], [None, 2025, 0.21], ["Fuente: X", None, None]):
+            h.append([None, *f])
+    d = inec.interpretar_pobreza(_bytes(libro))
+    assert d["pobreza-nacional"] == [["2007-12", 0.36], ["2008-06", 0.35], ["2025-12", 0.21], ["2026-06", 0.22]]
+    libro.remove(libro.worksheets[0])
+    with pytest.raises(ErrorDeFuente):
+        inec.interpretar_pobreza(_bytes(libro))
+
+
+def test_cartera_vencida_en_porcentaje():
+    libro = Workbook()
+    h = libro.active
+    h.title = "IMS14"
+    h.append([None, "2025", *[None] * 11, 2026]), h.append([None, *"Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic Ene".split(), datetime(2026, 2, 6)])
+    for bloque in ("Crédito Panorama Financiero (9)", "Crédito Bancos Privados (4)(5)", "Crédito Cooperativas"):
+        h.append([bloque, *[1] * 14]), h.append(["   Cartera", *[200] * 14]), h.append(["      Por vencer", *[190] * 14]), h.append(["      Vencida (2)", *range(1, 15)])
+    d = semanal.cartera_vencida(libro)
+    assert d["pct-bancos"][0] == ["2025-01", 0.5] and d["pct"][-1] == ["2026-01", 6.5]  # las semanas no entran

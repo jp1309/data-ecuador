@@ -38,6 +38,7 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 - `sitio/datos/novedades.json` anota los periodos nuevos de 45 días, sin los datos diarios.
 - Los valores reales usan el IPC general y solo se ofrecen para montos internos en dólares corrientes (`conPrecios` en `sitio/js/marco.js`).
 - En los sectores, las secciones se pliegan (en celular solo abre la primera) y toda serie sin gráfico aparece en "Más series" sin tener que declararla.
+- Frecuencia semestral (`B`): el periodo lleva el mes de la medición, 2026-06 o 2026-12.
 - Un solo eje vertical por gráfico. Series de unidades distintas se comparan con índice base 100, variación o paneles separados.
 
 ## Requiere confirmación del autor

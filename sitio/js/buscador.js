@@ -12,12 +12,12 @@ const FRASES = [
 const SINONIMOS = {
   auto: ["vehiculo"], carro: ["vehiculo"], coche: ["vehiculo"], moto: ["motocicleta"], gasolina: ["nafta"], extra: ["nafta"], sueldo: ["salario"], salario: ["sueldo"], dolar: ["tipo de cambio"],
   prestamo: ["credito"], mora: ["vencida"], morosidad: ["vencida"], moroso: ["vencida"], migrante: ["remesa"], migracion: ["remesa"], pib: ["producto interno bruto"],
-  crecimiento: ["pib", "producto interno bruto"], economia: ["actividad economica", "pib"], trabajo: ["empleo"], paro: ["desempleo"], impuesto: ["recaudacion", "tributario"], ropa: ["vestir"], comida: ["alimento"],
+  pobre: ["pobreza"], inequidad: ["desigualdad"], cba: ["canasta"], crecimiento: ["pib", "producto interno bruto"], economia: ["actividad economica", "pib"], trabajo: ["empleo"], paro: ["desempleo"], impuesto: ["recaudacion", "tributario"], ropa: ["vestir"], comida: ["alimento"],
   luz: ["electricidad"], mineria: ["minero", "minas"], mina: ["minero", "minas"], flor: ["rosas"], dinero: ["liquidez", "oferta monetaria"], interes: ["tasa"], embi: ["riesgo pais"],
   camaronera: ["camaron"], bananera: ["banano"], petrolera: ["petroleo"], petroleo: ["petrolera", "crudo"], crudo: ["petroleo"], exportar: ["exportacion"], importar: ["importacion"], jubilacion: ["seguridad social"], iess: ["seguridad social"],
 };
 // Temas que se preguntan y que ninguna serie del portal cubre todavía.
-const AUSENTES = [[/canasta/, "la canasta básica"], [/pobreza|desigualdad|gini/, "pobreza ni desigualdad"], [/homicidio|delito|seguridad ciudadana/, "seguridad ciudadana"]];
+const AUSENTES = [[/homicidio|delito|seguridad ciudadana/, "seguridad ciudadana"], [/matricula|escolar|educacion superior/, "educación"]];
 export const ausente = (texto) => AUSENTES.find(([r]) => r.test(limpio(texto)))?.[1] ?? null;
 
 /** Quita el plural: "camarones" busca "camaron", "bananos" busca "banano". */

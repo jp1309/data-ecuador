@@ -75,13 +75,13 @@ export const fichaUrl = (id) => `serie.html?id=${id}`;
 /** Valor con su símbolo: 2,0 % o 11.603. */
 export const valorTexto = (s, v) => numero(v, decimales(s)) + (s.unidad.startsWith("%") ? " %" : "");
 export function lineaCambio(s, c, breve = false) {
-  const d = c.unidad === "%" || c.unidad !== s.unidad ? (c.unidad === "%" || decimales(s) !== 2 ? 1 : 2) : decimales(s);
+  const d = c.unidad === "%" || c.unidad !== s.unidad ? (c.unidad === "%" ? 1 : Math.max(1, decimales(s))) : decimales(s);
   return html("li", {}, html("i", { "aria-hidden": "true" }, Math.abs(c.valor) < 0.5 * 10 ** -d ? "=" : c.valor > 0 ? "▲" : "▼"),
     html("div", {}, html("strong", {}, `${conSigno(c.valor, d)} ${breve ? c.unidad.replace(/ (porcentuales|básicos)$/, "") : c.unidad}`), breve ? "" : html("span", {}, ` frente a ${nombrePeriodo(c.periodo)}`)));
 }
 
 /** Aviso junto a la cifra cuando el cambio frente al mes anterior se presta a una mala lectura. */
-const cautela = (s) => (s.origen === "inec" ? "Dato de una encuesta: un cambio entre dos periodos puede no ser significativo." : s.flujo && s.frecuencia === "M" && s.tipo !== "indice" ? "Sin ajuste estacional: es mejor comparar con el mismo mes del año anterior." : null);
+const cautela = (s) => (s.origen === "inec" && s.tipo === "tasa" ? "Dato de una encuesta: un cambio entre dos periodos puede no ser significativo." : s.flujo && s.frecuencia === "M" && s.tipo !== "indice" ? "Sin ajuste estacional: es mejor comparar con el mismo mes del año anterior." : null);
 /** Comparaciones de la cifra principal. Con cautela, la anual va primero y la del mes anterior pierde peso. */
 export function cambios(s, comparaciones) {
   const aviso = cautela(s), orden = aviso && comparaciones.length > 1 ? [...comparaciones].sort((a, b) => b.anual - a.anual) : comparaciones;
@@ -103,7 +103,7 @@ export function pieFuente(series) {
   return html("p", { clase: "pie" }, "Fuente: ", [...new Set(series.map((s) => s.fuente))].join("; "), ". Actualizado: ", fecha(act), ". ", atrasada ? avisoAtraso(atrasada) : "", ...notas(series).map((n) => html("span", { clase: "nota" }, n)));
 }
 
-const CADA = { D: "diario", S: "semanal", M: "mensual", T: "trimestral", A: "anual" };
+const CADA = { D: "diario", S: "semanal", M: "mensual", B: "semestral", T: "trimestral", A: "anual" };
 const hasta = (p) => (p.length === 7 && !p.includes("T") || p.length === 4 ? "hasta " : "hasta el ") + nombrePeriodo(p, true);
 /** Subtítulo común de todo gráfico: "Dato mensual hasta octubre de 2026. En pantalla: nov 2021 a oct 2026." */
 export function vigencia(series, visibles = []) {
