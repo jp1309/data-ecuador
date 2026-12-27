@@ -41,6 +41,7 @@ Portal público con las estadísticas económicas más actualizadas de Ecuador. 
 - Frecuencia semestral (`B`): el periodo lleva el mes de la medición, 2026-06 o 2026-12.
 - Al publicar, `descarga/paginas.py` crea una página propia por serie y sector, y el mapa del sitio. No se guardan en el repositorio. `serie.html` y `sector.html` son sus plantillas.
 - Un dato puede salir en un Excel del BCE antes que en BCEData. Antes de decir que no se ha publicado, revisar la página de esa publicación. El PIB trimestral se lee de `descarga/cnt.py`.
+- Cada serie va en el sector que le da el capítulo del BCE: 1 dinero, 2 y deuda externa pública fiscal, 3 externo, 4 real (petróleo, precios y empleo tienen sector propio). Todo gráfico usa solo series de su sector. Lo vigila `tests/test_publicado.py`.
 - Un solo eje vertical por gráfico. Series de unidades distintas se comparan con índice base 100, variación o paneles separados.
 
 ## Requiere confirmación del autor

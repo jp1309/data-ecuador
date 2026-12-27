@@ -97,3 +97,18 @@ def test_cada_pagina_tiene_los_elementos_que_busca_su_programa():
         ids = set(re.findall(r'\bid="([\w-]+)"', texto))
         faltan = {x for x in re.findall(r'\$\("#([\w-]+)"\)', (sitio / programa).read_text("utf-8")) if x not in ids}
         assert not faltan, (pagina.name, faltan)
+
+
+def test_cada_serie_esta_en_el_sector_de_su_tema():
+    """El número del cuadro del BCE dice el tema. Gana el prefijo más largo."""
+    temas = {"1.": "dinero", "2.": "fiscal", "3.": "externo", "3.3.1": "fiscal", "3.4.3": "riesgo", "4.1.": "petroleo", "4.2.": "precios", "4.2.2": "empleo", "4.2.3": "empleo", "4.3.": "actividad", "4.5.": "actividad"}
+    series = leer("catalogo.json")["series"]
+    for s in series:
+        tema = max((t for t in temas if s["origen"] == "bcedata" and s["cuadro"].startswith(t)), key=len, default=None)
+        if tema and s["id"] != "inflacion-eeuu":  # viene en el cuadro de tasas internacionales, pero es un precio
+            assert s["sector"] == temas[tema], (s["id"], s["cuadro"])
+        if s["id"].startswith("pagos-") or s["origen"] == "semanal":
+            assert s["sector"] == "dinero", s["id"]
+    sector = {s["id"]: s["sector"] for s in series}
+    ajenas = [(k["id"], p["titulo"], i) for k in leer("sectores.json")["sectores"] for p in k["paneles"] for i in p["series"] if sector[i] != k["id"]]
+    assert not ajenas, ajenas
