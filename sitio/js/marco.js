@@ -1,7 +1,7 @@
 // Piezas comunes a todas las páginas: datos, tema, avisos y figura con descargas.
 import { ausente, consultar, limpio } from "./buscador.js";
 import { altura, comparacion, conVacios, empalmeVisible, html, redibujar, temporal } from "./grafico.js";
-import { conSigno, decimales, fechaFin, nombrePeriodo, numero, ultimo } from "./series.js";
+import { conSigno, decimales, fechaFin, nombrePeriodo, numero, transformar, ultimo } from "./series.js";
 import { extremos, recortar } from "./ventana.js";
 
 const memoria = new Map();
@@ -144,23 +144,26 @@ function cuadro(series, puntos, niveles) {
  * Panel de sector. Se dibuja al acercarse a la pantalla y siempre con la misma estructura:
  * título, unidad, vigencia, clave, gráfico, fuente y acciones. Devuelve { nodo, periodo(rango, T) }.
  */
+/** Serie transformada para un gráfico de sector. Con `modo`, los puntos son la variación y `unidad` la describe. */
+const variada = (s, modo) => ({ ...transformar(s, modo), unidadT: `% frente al mismo ${s.frecuencia === "M" ? "mes" : "periodo"} del año anterior` });
+
 export function figura(panel, sector, catalogo) {
   const fichas = panel.series.map((id) => catalogo.find((s) => s.id === id)).filter(Boolean), ids = fichas.map((f) => f.id);
   const vacio = (x) => html("p", { clase: "vacio" }, x), titulo = html("h3", {}, ids.length === 1 ? html("a", { href: fichaUrl(ids[0]) }, panel.titulo) : panel.titulo);
-  const partes = { unidad: html("p", { clase: "unidad" }, fichas.length ? `${inicial(fichas[0].unidad)}.` : ""), vigencia: fichas.length ? vigencia(fichas) : html("p"), clave: html("ul", { clase: "leyenda" }), caja: html("div", { clase: "grafico" }, fichas.length ? "" : vacio("La fuente no entregó este dato todavía.")), pie: fichas.length ? pieFuente(fichas) : html("p"), final: html("div") };
+  const partes = { unidad: html("p", { clase: "unidad" }, fichas.length ? `${inicial(panel.modo ? variada({ ...fichas[0], datos: [] }, panel.modo).unidadT : fichas[0].unidad)}.` : ""), vigencia: fichas.length ? vigencia(fichas) : html("p"), clave: html("ul", { clase: "leyenda" }), caja: html("div", { clase: "grafico" }, fichas.length ? "" : vacio("La fuente no entregó este dato todavía.")), pie: fichas.length ? pieFuente(fichas) : html("p"), final: html("div") };
   const cuerpo = html("figure", { clase: `panel${panel.forma === "tabla" || panel.forma === "comparacion" && ids.length > 12 ? " ancha" : ""}` }, titulo, ...Object.values(partes));
   if (!fichas.length) return { nodo: cuerpo, periodo() {} };
 
   const archivo = ancla(panel.titulo);
   cuerpo.id = archivo;
   if (panel.forma !== "tabla") partes.caja.style.minHeight = `${Math.max(innerWidth < 700 ? altura(300) : altura(600), panel.forma === "comparacion" ? (ids.length > 12 && innerWidth > 1000 ? ids.length / 2 : ids.length) * 24 : 0)}px`; // reserva el lugar: la página no salta al cargar
-  const bajar = (f) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await descargar(f, await Promise.all(ids.map(serie)), archivo); } finally { b.disabled = false; } };
+  const bajar = (f) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { const s = await Promise.all(ids.map(serie)); await descargar(f, s, archivo, panel.modo ? { transformadas: s.map((x) => variada(x, panel.modo)) } : {}); } finally { b.disabled = false; } };
   const lugarTabla = html("div"), boton = html("button", { type: "button", "aria-expanded": "false" }, "Ver tabla");
   let series = null, pedido = null, verTabla = () => null, pintarEn = () => { throw new Error("Sin datos para dibujar"); };
   const refrescar = () => lugarTabla.replaceChildren(...(boton.getAttribute("aria-expanded") === "true" ? [verTabla()].filter(Boolean) : []));
   boton.addEventListener("click", () => { const abrir = boton.getAttribute("aria-expanded") === "false"; boton.setAttribute("aria-expanded", String(abrir)); boton.textContent = abrir ? "Ocultar tabla" : "Ver tabla"; refrescar(); });
   partes.final.append(html("div", { clase: "acciones" }, panel.forma === "tabla" ? null : boton, panel.forma === "tabla" ? null : botonImagen(() => ({ titulo: panel.titulo, unidad: partes.unidad.textContent, vigencia: partes.vigencia.textContent, leyenda: partes.clave, pie: partes.pie, dibujar: pintarEn, archivo: `data-ecuador-${archivo}` })), html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
-    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador"), botonEnlace(() => { const q = Object.fromEntries(new URLSearchParams(location.search)); delete q.id; return `${direccionPropia("sector", sector, q)}#${archivo}`; })), lugarTabla);
+    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}${panel.modo ? `&modo=${panel.modo}` : ""}` }, "Abrir en el explorador"), botonEnlace(() => { const q = Object.fromEntries(new URLSearchParams(location.search)); delete q.id; return `${direccionPropia("sector", sector, q)}#${archivo}`; })), lugarTabla);
 
   const sinDatos = () => { const p = series.map((s) => s.datos.find((d) => d[1] !== null)[0]).sort((a, b) => fechaFin(a) - fechaFin(b))[0]; return vacio(`Sin datos en el periodo elegido. Esta información empieza en ${nombrePeriodo(p)}.`); };
   const cambiarVigencia = (v) => { const n = vigencia(series, v); partes.vigencia.replaceWith(n); partes.vigencia = n; };
@@ -194,7 +197,13 @@ export function figura(panel, sector, catalogo) {
     refrescar();
   }
   const cargar = async () => {
-    try { series = await Promise.all(ids.map(serie)); dibujar(); } catch (e) { console.error(e); partes.caja.replaceChildren(vacio("No se pudo cargar este gráfico.")); }
+    try {
+      series = (await Promise.all(ids.map(serie))).map((s, i) => {
+        const t = panel.modo && variada(s, panel.modo);
+        return { ...s, ...(t && { ...t, datos: t.datosT, unidad: t.unidadT, tipo: "tasa" }), corto: panel.nombres?.[i] ?? s.corto };
+      });
+      dibujar();
+    } catch (e) { console.error(e); partes.caja.replaceChildren(vacio("No se pudo cargar este gráfico.")); }
   };
   if (globalThis.IntersectionObserver) { const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); cargar(); } }, { rootMargin: "900px 0px" }); o.observe(cuerpo); } else cargar();
   return { nodo: cuerpo, periodo: (rango, T) => { pedido = { rango, T }; dibujar(); } };

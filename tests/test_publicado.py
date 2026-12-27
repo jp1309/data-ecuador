@@ -112,3 +112,16 @@ def test_cada_serie_esta_en_el_sector_de_su_tema():
     sector = {s["id"]: s["sector"] for s in series}
     ajenas = [(k["id"], p["titulo"], i) for k in leer("sectores.json")["sectores"] for p in k["paneles"] for i in p["series"] if sector[i] != k["id"]]
     assert not ajenas, ajenas
+
+
+def test_depositos_son_los_de_la_liquidez_total():
+    """Las mismas dos partes que componen M2 en BCEData. Hasta julio de 2015 el reporte semanal suma, además, BEV y CFN."""
+    x = lambda i: dict(leer(f"series/{i}.json")["datos"])
+    d, vista, cuasidinero = x("depositos-total"), x("depositos-vista"), x("cuasidinero")
+    comunes = [p for p in d if p in vista and p in cuasidinero]
+    assert len(comunes) > 200
+    for p in comunes:
+        resto = d[p] - vista[p] - cuasidinero[p]
+        assert -0.5 < resto < (130 if p < "2015-08" else 0.5), (p, resto)
+    bancos, coop = x("depositos-bancos"), x("cuasidinero-cooperativas")
+    assert all(bancos[p] + coop[p] < d[p] for p in d)

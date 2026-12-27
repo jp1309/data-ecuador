@@ -296,3 +296,7 @@ def test_cnt_elige_la_ultima_edicion_completa():
     pagina = "".join(map(a, ["tou_136_202602", "vab_136_202602", "vab_4g_137_202603", "vab_p_np_137_202603", "vab_137_202603"]))
     assert cnt.ultima_edicion(pagina)[2] == "2026-T2"  # la 137 todavía no trae los dos archivos
     assert cnt.ultima_edicion(pagina + a("tou_137_202603")) == (f"{cnt.SITIO}/d/tou_137_202603.xlsx", f"{cnt.SITIO}/d/vab_137_202603.xlsx", "2026-T3")
+
+
+def test_semanal_suma_depositos_solo_donde_estan_las_dos_partes():
+    assert semanal.sumar([["2026-01", 1.0], ["2026-02", 2.0]], [["2026-02", 10.0], ["2026-03", 5.0]]) == [["2026-02", 12.0]]
