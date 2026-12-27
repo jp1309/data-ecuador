@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import agenda, almacen, bcedata, calendario, cnt, imaec, indicadores, inec, periodos, semanal, sri
 from .catalogo import (AMBITOS, BCE, BUSCADAS, CARTERA, CINTA, CNT, CNT_INDUSTRIAS, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, INEC, MAPA, NOTA_CANASTA, NOTA_CARTERA, NOTA_POBREZA, POBREZA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
-                       SECTORES, SEMANAL, SRI)
+                       SECTORES, SEMANAL, SEMANAL_NOTAS, SRI)
 from .red import ErrorDeFuente
 
 ECUADOR = timezone(timedelta(hours=-5))
@@ -210,7 +210,7 @@ def series_semanales(reg: Registro) -> None:
                                     "nota": "Cifras provisionales por semana y al cierre de cada mes. " + ("Sube dentro de cada mes y baja al cierre; la serie mensual muestra los cierres desde 2006. " if clave == "vencida" else "Antes de diciembre de 2025, solo cierres de mes. ") + "Si un reporte llega vacío, la semana se toma del Boletín Monetario Semanal en PDF, con un decimal, cuando la incluye."})
         if id_m:
             reg.guardar("semanal", {**base, "id": id_m, "nombre": f"{nombre}, cierre de mes", "frecuencia": "M", "datos": datos["meses"][clave],
-                                    "nota": "Saldo al final del mes. Los últimos meses son provisionales."})
+                                    "nota": f"Saldo al final del mes. Los últimos meses son provisionales. {SEMANAL_NOTAS.get(clave, '')}".strip()})
 
     for clave, (id_, nombre, corto) in CARTERA.items():
         reg.guardar("semanal", {**comun, "id": id_, "nombre": nombre, "corto": corto, "unidad": "% de la cartera", "tipo": "tasa", "dif": PP, "frecuencia": "M", "cuadro": "Hoja IMS14, crédito al sector privado",

@@ -5,7 +5,7 @@ Estado comprobado el 23 de diciembre de 2026 (hora de Ecuador), desde el entorno
 | Fuente | Acceso | Formato | Series | Estado | Lector |
 |---|---|---|---|---|---|
 | BCEData, Banco Central del Ecuador (BCE). Mismos cuadros que el boletín Información Estadística Mensual | `contenido.bce.fin.ec/wp-json/bcedata/v1` | JSON, sin documentación pública | 410 | Funciona | `descarga/bcedata.py` |
-| Reporte Monetario Semanal, BCE. Datos del Boletín Monetario Semanal | `contenido.bce.fin.ec/reporte-monetario-semanal-indices/` | Excel | 21 | Funciona, con 5 archivos vacíos en la fuente | `descarga/semanal.py` |
+| Reporte Monetario Semanal, BCE. Datos del Boletín Monetario Semanal | `contenido.bce.fin.ec/reporte-monetario-semanal-indices/` | Excel | 26 | Funciona, con 5 archivos vacíos en la fuente | `descarga/semanal.py` |
 | Series de datos de la portada, BCE. Datos diarios, PIB interanual y pagos | `contenido.bce.fin.ec/wp-content/uploads/ESTADISTICAS-ECONOMICAS/indicadores/` | JSON | 15 | Funciona | `descarga/indicadores.py` |
 | Cuentas nacionales trimestrales, BCE | `contenido.bce.fin.ec/boletin-de-cuentas-nacionales-trimestrales/` | Dos Excel por edición, con la serie completa | 27 | Funciona | `descarga/cnt.py` |
 | Indicador Mensual de Actividad Económica del Ecuador (IMAEc), BCE | `contenido.bce.fin.ec/imaec-cuadros-de-resultados/` | Excel | 17 | Funciona | `descarga/imaec.py` |

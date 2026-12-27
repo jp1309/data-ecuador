@@ -10,7 +10,7 @@ const primera = (t) => consultar(series, t, nombres).series[0]?.id ?? null;
 
 test("palabras comunes llevan a la serie esperada", () => {
   const casos = { desempleo: "desempleo-nacional", inflación: "inflacion-anual", camarones: "exp-camaron", bananos: "exp-banano", "sueldo básico": "salario-basico", "salario mínimo": "salario-basico", EMBI: "riesgo-pais-diario", "riesgo país": "riesgo-pais-diario",
-    autos: "vehiculos", carros: "vehiculos", "pib per cápita": "pib-real-pc", IVA: "sri-iva", pib: "pib-interanual", crecimiento: "pib-interanual", deuda: "deuda-externa", "deuda externa": "deuda-externa", petróleo: "crudo-oriente", crédito: "credito-privado", morosidad: "cartera-vencida-pct", "canasta básica": "canasta-basica", pobreza: "pobreza-nacional", desigualdad: "gini-nacional", gini: "gini-nacional", remesa: "remesas", "tasa de interés": "tasa-activa", reservas: "reservas", "exportaciones a China": "exp-a-china", oro: "oro-diario" };
+    autos: "vehiculos", "crecimiento del crédito": "credito-privado", captaciones: "depositos-total", carros: "vehiculos", "pib per cápita": "pib-real-pc", IVA: "sri-iva", pib: "pib-interanual", crecimiento: "pib-interanual", deuda: "deuda-externa", "deuda externa": "deuda-externa", petróleo: "crudo-oriente", crédito: "credito-privado", morosidad: "cartera-vencida-pct", "canasta básica": "canasta-basica", pobreza: "pobreza-nacional", desigualdad: "gini-nacional", gini: "gini-nacional", remesa: "remesas", "tasa de interés": "tasa-activa", reservas: "reservas", "exportaciones a China": "exp-a-china", oro: "oro-diario" };
   const mal = Object.entries(casos).map(([t, id]) => [t, id, primera(t)]).filter(([, id, r]) => r !== id);
   assert.deepEqual(mal, []);
 });

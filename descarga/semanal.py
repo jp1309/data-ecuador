@@ -73,8 +73,14 @@ def _hoja_principal(libro) -> list:
     return salida
 
 
-def credito_mensual(libro) -> list:
-    return [[f"{d.year}-{d.month:02d}", v["credito"]] for d, cierre, v in _hoja_principal(libro) if cierre and "credito" in v]
+def cierres_mensuales(libro, clave: str) -> list:
+    return [[f"{d.year}-{d.month:02d}", v[clave]] for d, cierre, v in _hoja_principal(libro) if cierre and clave in v]
+
+
+def sumar(a: list, b: list) -> list:
+    """Suma de dos series, solo en los meses que están en ambas."""
+    otra = dict(b)
+    return [[p, v + otra[p]] for p, v in a if p in otra]
 
 
 def depositos(libro, desde: str) -> dict[str, dict[str, float]]:
@@ -92,7 +98,7 @@ MATRICES = {
     # Depósitos a la vista en otras sociedades de depósito: la misma definición de la serie mensual que compone M1.
     "IMS6": {"vista": "f.1 depositos a la vista"},
     "IMS2": {"divisas": "1. posicion neta en divisas", "oro": "2. oro", "total": "ri"},
-    "IMS13": {"ahorro": "depositos de ahorro", "plazo": "depositos a plazo fijo", "cuasidinero-bancos": "cuasidinero bancos privados",
+    "IMS13": {"ahorro": "depositos de ahorro", "plazo": "depositos a plazo fijo", "vista-bancos": "depositos vista bancos", "cuasidinero-bancos": "cuasidinero bancos privados",
               "cuasidinero-cooperativas": "cuasidinero cooperativas"},
     "IMS14": {"credito-bancos": "credito bancos privados", "credito-cooperativas": "credito cooperativas", "credito-banecuador": "credito banecuador",
               "credito-mutualistas": "credito mutualistas", "vencida": "vencida"},
@@ -227,7 +233,10 @@ def actualizar(historia: bool = False) -> dict:
     if libro is None:
         raise ErrorDeFuente("RMS: ninguno de los reportes recientes se pudo leer")
     meses = {k: [[p, v] for p, v in d.items() if len(p) == 7] for k, d in datos.items()}
-    meses["credito"] = credito_mensual(libro)
+    meses["credito"] = cierres_mensuales(libro, "credito")
+    # Depósitos que forman parte de M2. La fuente publica las dos partes, no la suma.
+    meses["depositos"] = sumar(meses["vista"], cierres_mensuales(libro, "cuasidinero"))
+    meses["depositos-bancos"] = sumar(meses["vista-bancos"], meses["cuasidinero-bancos"])
     meses |= cartera_vencida(libro)
     propias = reservas(libro)
     cierres = [[fin(p).isoformat(), v] for p, v in datos["total"].items() if len(p) == 7 and fin(p).isoformat() < propias[0][0]]

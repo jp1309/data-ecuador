@@ -12,7 +12,7 @@ const FRASES = [
 const SINONIMOS = {
   auto: ["vehiculo"], carro: ["vehiculo"], coche: ["vehiculo"], moto: ["motocicleta"], gasolina: ["nafta"], extra: ["nafta"], sueldo: ["salario"], salario: ["sueldo"], dolar: ["tipo de cambio"],
   prestamo: ["credito"], mora: ["vencida"], morosidad: ["vencida"], moroso: ["vencida"], migrante: ["remesa"], migracion: ["remesa"], pib: ["producto interno bruto"],
-  pobre: ["pobreza"], inequidad: ["desigualdad"], cba: ["canasta"], crecimiento: ["pib", "producto interno bruto"], economia: ["actividad economica", "pib"], trabajo: ["empleo"], paro: ["desempleo"], impuesto: ["recaudacion", "tributario"], ropa: ["vestir"], comida: ["alimento"],
+  pobre: ["pobreza"], inequidad: ["desigualdad"], cba: ["canasta"], crecimiento: ["pib", "producto interno bruto"], economia: ["actividad economica", "pib"], trabajo: ["empleo"], paro: ["desempleo"], impuesto: ["recaudacion", "tributario"], ropa: ["vestir"], captacion: ["deposito", "ahorro"], comida: ["alimento"],
   luz: ["electricidad"], mineria: ["minero", "minas"], mina: ["minero", "minas"], flor: ["rosas"], dinero: ["liquidez", "oferta monetaria"], interes: ["tasa"], embi: ["riesgo pais"],
   camaronera: ["camaron"], bananera: ["banano"], petrolera: ["petroleo"], petroleo: ["petrolera", "crudo"], crudo: ["petroleo"], exportar: ["exportacion"], importar: ["importacion"], jubilacion: ["seguridad social"], iess: ["seguridad social"],
 };
@@ -74,5 +74,8 @@ export function consultar(series, texto, nombres = {}) {
     const n = grupos.map((g) => Math.max(...g.map((x, i) => puntos(f, x) * (i ? 0.9 : 1))));
     return n.every((x) => x > 0) ? [f.s, n.reduce((a, b) => a + b, 0) + [0, 1.3, 2.2][f.s.destacada ?? 0] + (peso[f.s.frecuencia] ?? 0) - f.nombre.length / 400] : null;
   }).filter(Boolean).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  // "Crecimiento del crédito": la variación está en la ficha de cada serie, no en su nombre.
+  const tema = palabras.filter((p) => !/^(crecimiento|variacion|evolucion)$/.test(p));
+  if (!r.length && tema.length && tema.length < palabras.length) return consultar(series, tema.join(" "), nombres);
   return { series: r, corregido: corregida && r.length ? legibles.join(" ") : null };
 }

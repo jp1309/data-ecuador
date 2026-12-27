@@ -495,6 +495,8 @@ SEMANAL = {
     "oro": ("reservas-oro-semanal", None, "Reservas internacionales, oro", "Oro", "IMS2, reservas internacionales"),
     "ahorro": ("depositos-ahorro-semanal", "depositos-ahorro", "Depósitos de ahorro del sistema financiero", "Ahorro", "IMS13, captaciones del sistema financiero"),
     "plazo": ("depositos-plazo-semanal", "depositos-plazo", "Depósitos a plazo fijo del sistema financiero", "Plazo fijo", "IMS13, captaciones del sistema financiero"),
+    "depositos": (None, "depositos-total", "Depósitos en el sistema financiero", "Depósitos", "IMS6, otras sociedades de depósito, e IMS1, panorama financiero"),
+    "depositos-bancos": (None, "depositos-bancos", "Depósitos en bancos privados", "Bancos privados", "IMS13, captaciones del sistema financiero"),
     "cuasidinero-bancos": (None, "cuasidinero-bancos", "Cuasidinero en bancos privados", "Bancos privados", "IMS13, captaciones del sistema financiero"),
     "cuasidinero-cooperativas": (None, "cuasidinero-cooperativas", "Cuasidinero en cooperativas", "Cooperativas", "IMS13, captaciones del sistema financiero"),
     "credito-bancos": ("credito-bancos-semanal", "credito-bancos", "Crédito privado otorgado por bancos privados", "Bancos privados", "IMS14, crédito al sector privado"),
@@ -502,6 +504,13 @@ SEMANAL = {
     "credito-banecuador": (None, "credito-banecuador", "Crédito privado otorgado por BanEcuador", "BanEcuador", "IMS14, crédito al sector privado"),
     "credito-mutualistas": (None, "credito-mutualistas", "Crédito privado otorgado por mutualistas", "Mutualistas", "IMS14, crédito al sector privado"),
     "vencida": ("cartera-vencida-semanal", "cartera-vencida", "Cartera vencida del sistema financiero", "Cartera vencida", "IMS14, crédito al sector privado"),
+}
+_DINERS = "Desde junio de 2017 incluye a Diners Club, que antes reportaba como sociedad financiera."
+SEMANAL_NOTAS = {
+    "depositos": "Depósitos: a la vista más cuasidinero (ahorro, plazo y otros), sin los depósitos en el BCE. Suma de este portal.",
+    "depositos-bancos": f"Suma de los depósitos a la vista y del cuasidinero de los bancos privados, de este portal con datos del BCE. {_DINERS}",
+    "cuasidinero-cooperativas": "El reporte no registra depósitos a la vista en cooperativas: el cuasidinero son sus depósitos.",
+    "credito-bancos": _DINERS, "cuasidinero-bancos": _DINERS,
 }
 
 # Fichas de indicadores del BCE. habiles: se omiten sábados y domingos, en los que la fuente repite el viernes.
@@ -604,15 +613,16 @@ PORTADA = [
     ]),
     ("Dinero y confianza", [
         ("reservas", "Reservas internacionales", "reservas-mensual", "Cierre de mes"),
-        ("credito-privado", "Crédito al sector privado", "m2", "Liquidez total (M2)"),
+        ("credito-privado", "Crédito al sector privado", "depositos-total", "Depósitos en el sistema financiero"),
         ("riesgo-pais-diario", "Riesgo país", "bono-2035", "Precio del bono 2035"),
     ]),
 ]
 
 
-def p(titulo, *series, forma="linea", desde=None, seccion=None, niveles=None):
-    """forma: linea, barras (una serie con signo), comparacion (dos periodos de varias series) o tabla. seccion abre un subtítulo antes del panel."""
-    return {k: v for k, v in {"titulo": titulo, "series": list(series), "forma": forma, "desde": desde, "seccion": seccion, "niveles": niveles}.items() if v is not None}
+def p(titulo, *series, forma="linea", desde=None, seccion=None, niveles=None, modo=None, nombres=None):
+    """forma: linea, barras (una serie con signo), comparacion (dos periodos de varias series) o tabla. seccion abre un subtítulo antes del panel.
+    modo: transformación que calcula el navegador (var_anual); el Excel lleva los saldos y la fórmula. nombres: rótulos de las series en este gráfico."""
+    return {k: v for k, v in {"titulo": titulo, "series": list(series), "forma": forma, "desde": desde, "seccion": seccion, "niveles": niveles, "modo": modo, "nombres": nombres}.items() if v is not None}
 
 
 PANELES = {
@@ -743,10 +753,14 @@ PANELES = {
         p("Crédito privado de bancos y cooperativas, dato semanal", "credito-bancos-semanal", "credito-cooperativas-semanal"),
         p("Cartera vencida del sistema financiero, dato semanal", "cartera-vencida-semanal"),
         p("Encaje legal requerido y constituido", "encaje-constituido", "encaje-requerido"),
+        p("Crédito al sector privado y depósitos, variación anual", "credito-privado", "depositos-total", modo="var_anual", nombres=["Crédito", "Depósitos"], seccion="Crédito y depósitos"),
+        p("Crédito al sector privado y depósitos, saldo", "credito-privado", "depositos-total", nombres=["Crédito", "Depósitos"]),
+        p("Bancos privados: crédito y depósitos, variación anual", "credito-bancos", "depositos-bancos", modo="var_anual", nombres=["Crédito", "Depósitos"]),
+        p("Cooperativas: crédito y depósitos, variación anual", "credito-cooperativas", "cuasidinero-cooperativas", modo="var_anual", nombres=["Crédito", "Depósitos"]),
+        p("Bancos privados: crédito y depósitos, saldo", "credito-bancos", "depositos-bancos", nombres=["Crédito", "Depósitos"]),
+        p("Cooperativas: crédito y depósitos, saldo", "credito-cooperativas", "cuasidinero-cooperativas", nombres=["Crédito", "Depósitos"]),
         p("Reservas internacionales, cierre de mes", "reservas-mensual", seccion="Datos mensuales"),
         p("Oferta monetaria (M1) y liquidez total (M2)", "m2", "m1"),
-        p("Crédito al sector privado", "credito-privado"),
-        p("Crédito privado de bancos y cooperativas", "credito-bancos", "credito-cooperativas"),
         p("Operaciones de crédito nuevas por segmento", *[f"ops-{k}" for k in "corporativo empresarial pymes consumo micro-minorista micro-simple micro-ampliada inmobiliario".split()], forma="comparacion"),
         p("Operaciones de crédito nuevas: consumo y productivo corporativo", "ops-consumo", "ops-corporativo"),
         p("Tasas de interés referenciales", "tasa-activa", "tasa-pasiva"),
