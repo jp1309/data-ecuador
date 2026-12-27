@@ -375,11 +375,12 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     for clave, (nombre, url) in FUENTES.items():
         ant = anterior.get(clave, {})
         if clave not in consultadas:  # hoy no tocaba: sigue vigente lo que se supo la última vez
-            fuentes.append({"id": clave, "nombre": nombre, "url": url, **{k: ant.get(k) for k in ("estado", "ultima_valida", "detalle")}})
+            fuentes.append({"id": clave, "nombre": nombre, "url": url, **{k: ant.get(k) for k in ("estado", "desde", "ultima_valida", "detalle")}})
             continue
         problemas = reg.problemas.get(clave, [])
         alguna = clave == "calendario" and not problemas or any(por_id[i]["origen"] == clave for i in reg.validas if i in por_id)
         fuentes.append({"id": clave, "nombre": nombre, "url": url, "estado": "ok" if not problemas else "parcial" if alguna else "fallo",
+                        "desde": None if not problemas else (ant.get("estado") not in ("ok", None) and ant.get("desde")) or reg.hoy.isoformat(),  # primer día con problemas
                         "ultima_valida": reg.hoy.isoformat() if alguna else ant.get("ultima_valida"), "detalle": problemas[:12]})
     previo_estado = almacen.leer("estado.json") or {}
     if not consultadas and previo_estado:

@@ -72,6 +72,19 @@ export const lista = {
   },
 };
 export const fichaUrl = (id) => `serie.html?id=${id}`;
+/** Cada serie y sector tiene, en el sitio publicado, una página propia con su título y su último dato (descarga/paginas.py). */
+const PUBLICO = "https://jp1309.github.io/data-ecuador/", publicado = location.href.startsWith(PUBLICO);
+export const idDePagina = () => document.documentElement.dataset.id ?? new URLSearchParams(location.search).get("id");
+export const consultaDe = (id, resto) => `?${new URLSearchParams({ ...(document.documentElement.dataset.id ? {} : { id }), ...resto })}`.replace(/^\?$/, "") || location.pathname;
+export function direccionPropia(tipo, id, resto = {}) {
+  const q = new URLSearchParams(publicado ? resto : { id, ...resto }).toString();
+  return `${publicado ? `${PUBLICO}${tipo}-${id}` : tipo}.html${q ? `?${q}` : ""}`;
+}
+/** Indica a los buscadores cuál es la dirección principal de esta página. */
+export function canonica(tipo, id) {
+  const l = document.querySelector("link[rel=canonical]") ?? document.head.appendChild(html("link", { rel: "canonical" }));
+  l.href = `${PUBLICO}${tipo}-${id}.html`;
+}
 /** Valor con su símbolo: 2,0 % o 11.603. */
 export const valorTexto = (s, v) => numero(v, decimales(s)) + (s.unidad.startsWith("%") ? " %" : "");
 export function lineaCambio(s, c, breve = false) {
@@ -147,7 +160,7 @@ export function figura(panel, sector, catalogo) {
   const refrescar = () => lugarTabla.replaceChildren(...(boton.getAttribute("aria-expanded") === "true" ? [verTabla()].filter(Boolean) : []));
   boton.addEventListener("click", () => { const abrir = boton.getAttribute("aria-expanded") === "false"; boton.setAttribute("aria-expanded", String(abrir)); boton.textContent = abrir ? "Ocultar tabla" : "Ver tabla"; refrescar(); });
   partes.final.append(html("div", { clase: "acciones" }, panel.forma === "tabla" ? null : boton, panel.forma === "tabla" ? null : botonImagen(() => ({ titulo: panel.titulo, unidad: partes.unidad.textContent, vigencia: partes.vigencia.textContent, leyenda: partes.clave, pie: partes.pie, dibujar: pintarEn, archivo: `data-ecuador-${archivo}` })), html("button", { type: "button", onclick: bajar("csv") }, "CSV"), html("button", { type: "button", onclick: bajar("xlsx") }, "Excel con fórmulas"),
-    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador"), botonEnlace(() => `${location.pathname}${location.search}#${archivo}`)), lugarTabla);
+    panel.forma === "tabla" ? null : html("a", { href: `explorador.html?s=${ids.slice(0, 5).join(",")}` }, "Abrir en el explorador"), botonEnlace(() => { const q = Object.fromEntries(new URLSearchParams(location.search)); delete q.id; return `${direccionPropia("sector", sector, q)}#${archivo}`; })), lugarTabla);
 
   const sinDatos = () => { const p = series.map((s) => s.datos.find((d) => d[1] !== null)[0]).sort((a, b) => fechaFin(a) - fechaFin(b))[0]; return vacio(`Sin datos en el periodo elegido. Esta información empieza en ${nombrePeriodo(p)}.`); };
   const cambiarVigencia = (v) => { const n = vigencia(series, v); partes.vigencia.replaceWith(n); partes.vigencia = n; };

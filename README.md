@@ -52,6 +52,7 @@ Las fuentes y sus problemas conocidos están en [INVENTARIO_FUENTES.md](INVENTAR
 ## Automatización
 
 - **Pruebas:** corren en cada pull request.
+- **Aviso de fallas:** si una fuente lleva dos días con problemas, o si la actualización se interrumpe, se abre un aviso en la pestaña Issues y GitHub envía un correo. Se cierra solo cuando todo vuelve a funcionar.
 - **Actualizar datos:** todos los días a las 17:37 de Ecuador. Consulta lo diario cada día, lo semanal, mensual y trimestral en sus fechas, y todo los domingos. También se puede ejecutar a mano.
 - **Publicar sitio:** apagado. Se activa con la variable de repositorio `PUBLICAR_SITIO` en `si` y GitHub Pages con origen "GitHub Actions".
 

@@ -5,3 +5,7 @@ __pycache__/
 crudos/
 node_modules/
 _sitio/
+# Se crean al publicar (descarga/paginas.py)
+sitio/serie-*.html
+sitio/sector-*.html
+sitio/sitemap.xml
