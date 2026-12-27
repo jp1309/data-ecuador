@@ -57,7 +57,7 @@ function marcasTiempo(t0, t1, ancho, anual) {
   return r;
 }
 
-const SALTO = { D: 12 * 864e5, S: 16 * 864e5, M: 45 * 864e5, T: 135 * 864e5, A: 550 * 864e5 };
+const SALTO = { B: 200 * 864e5, D: 12 * 864e5, S: 16 * 864e5, M: 45 * 864e5, T: 135 * 864e5, A: 550 * 864e5 };
 /** Parte la serie donde falta un dato: la línea nunca une periodos separados por un vacío. */
 const finDeMes = (x) => new Date(x + 864e5).getUTCDate() === 1;
 function tramos(s) {
@@ -140,7 +140,7 @@ export function temporal(caja, series, op = {}) {
     for (const t of new Set(con.map(empalmeVisible).filter(Boolean).map((e) => fechaInicio(e.desde)))) svg.append(nodo("line", { x1: X(t), x2: X(t), y1: M.t, y2: H - M.b, class: "empalme" }));
 
     if (barras) {
-      const s = con[0], n = Math.max(1, Math.round((t1 - t0) / { M: 2.6298e9, T: 7.889e9, A: 3.1557e10, S: 6.048e8 }[s.frecuencia]));
+      const s = con[0], n = Math.max(1, Math.round((t1 - t0) / { M: 2.6298e9, T: 7.889e9, A: 3.1557e10, B: 1.5779e10, S: 6.048e8 }[s.frecuencia]));
       const hueco = (W - M.l - M.r) / n, ancho = Math.max(1, Math.min(24, hueco - (hueco > 4 ? 2 : hueco > 2 ? 0.75 : 0)));
       for (const [p, v] of s.puntos) {
         if (v === null) continue;
@@ -254,7 +254,7 @@ export function navegador(caja, s, alMover) {
   let sel = null, W = 0, a0 = 0, a1 = 1;
   const H = 46, datos = s.puntos.filter((d) => d[1] !== null);
   const X = (t) => ((t - a0) / (a1 - a0)) * W, T = (x) => a0 + (Math.max(0, Math.min(W, x)) / W) * (a1 - a0);
-  const minimo = () => Math.min((a1 - a0) / 2, { D: 12, S: 40, M: 150, T: 400, A: 1500 }[s.frecuencia] * 864e5);
+  const minimo = () => Math.min((a1 - a0) / 2, { D: 12, S: 40, M: 150, B: 700, T: 400, A: 1500 }[s.frecuencia] * 864e5);
   let partes;
   const pintar = () => {
     if (!partes || !sel) return;

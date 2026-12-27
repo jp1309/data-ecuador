@@ -99,8 +99,27 @@ MATRICES = {
 }
 
 
-def matriz(libro, hoja: str) -> dict[str, dict[str, float]]:
-    """Filas de MATRICES como {clave: {periodo: valor}}. Un mes queda como 2026-11 y una semana como 2026-12-11."""
+# Bloques de la hoja IMS14 con los que se calcula la cartera vencida en % de la cartera.
+CARTERAS = {"pct": "credito panorama financiero", "pct-bancos": "credito bancos privados", "pct-cooperativas": "credito cooperativas"}
+
+
+def cartera_vencida(libro) -> dict[str, list]:
+    """Cartera vencida entre cartera total, en %, al cierre de cada mes. Las dos filas están dentro del bloque de cada entidad."""
+    filas, columnas = _columnas(libro, "IMS14")
+    limpia = [re.sub(r"\s*\(.*", "", normalizar(str(f[0] or ""))).strip() for f in filas]
+    salida = {}
+    for clave, bloque in CARTERAS.items():
+        i = next((n for n, t in enumerate(limpia) if t == bloque), None)
+        if i is None or limpia[i + 1] != "cartera" or limpia[i + 3] != "vencida":
+            raise ErrorDeFuente(f"RMS: cambió el bloque {bloque!r} de IMS14")
+        total, vencida = filas[i + 1], filas[i + 3]
+        salida[clave] = [[p, vencida[j] / total[j] * 100] for j, p in columnas.items()
+                         if len(p) == 7 and j < len(total) and isinstance(total[j], (int, float)) and isinstance(vencida[j], (int, float)) and total[j] > 0]
+    return salida
+
+
+def _columnas(libro, hoja: str) -> tuple[list, dict[int, str]]:
+    """Filas de la hoja y {columna: periodo}. Un mes queda como 2026-11 y una semana como 2026-12-11."""
     filas = list(libro[hoja].iter_rows(values_only=True, max_row=80))
     im = next((i for i, f in enumerate(filas) if sum(normalizar(str(x or ""))[:3] in MESES for x in f) >= 12), None)
     if not im:
@@ -119,9 +138,15 @@ def matriz(libro, hoja: str) -> dict[str, dict[str, float]]:
             columnas[j] = f"{anio}-{mes:02d}"
     if len(set(columnas.values())) != len(columnas):
         raise ErrorDeFuente(f"RMS: hay periodos repetidos en la hoja {hoja}")
+    return filas, columnas
+
+
+def matriz(libro, hoja: str) -> dict[str, dict[str, float]]:
+    """Filas de MATRICES como {clave: {periodo: valor}}."""
+    filas, columnas = _columnas(libro, hoja)
     salida = {}
     for clave, etiqueta in MATRICES[hoja].items():
-        fila = next((f for f in filas[im + 1:] if any(x and re.sub(r"\s*\(.*", "", normalizar(str(x))).strip() == etiqueta for x in f[:2])), None)
+        fila = next((f for f in filas if any(x and re.sub(r"\s*\(.*", "", normalizar(str(x))).strip() == etiqueta for x in f[:2])), None)
         if not fila:
             raise ErrorDeFuente(f"RMS: falta la fila {etiqueta!r} en {hoja}")
         salida[clave] = {p: float(fila[j]) for j, p in columnas.items() if j < len(fila) and isinstance(fila[j], (int, float))}
@@ -203,6 +228,7 @@ def actualizar(historia: bool = False) -> dict:
         raise ErrorDeFuente("RMS: ninguno de los reportes recientes se pudo leer")
     meses = {k: [[p, v] for p, v in d.items() if len(p) == 7] for k, d in datos.items()}
     meses["credito"] = credito_mensual(libro)
+    meses |= cartera_vencida(libro)
     propias = reservas(libro)
     cierres = [[fin(p).isoformat(), v] for p, v in datos["total"].items() if len(p) == 7 and fin(p).isoformat() < propias[0][0]]
     return {"reservas": cierres + propias, "meses": meses, "semanas": {k: [[p, v] for p, v in d.items()] for k, d in estado["semanas"].items()}}

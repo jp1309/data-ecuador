@@ -55,8 +55,8 @@ def test_toda_serie_pertenece_a_una_consulta():
     """Una serie fuera de las unidades solo se actualizaría en la revisión semanal sin que nadie lo note."""
     en_unidades = {i for u in unidades().values() for i in u["ids"]}
     semanales = {i for i in reglas() if i not in en_unidades}
-    from descarga.catalogo import SEMANAL
-    assert semanales == {x for v in SEMANAL.values() for x in v[:2] if x}
+    from descarga.catalogo import CARTERA, SEMANAL
+    assert semanales == {x for v in SEMANAL.values() for x in v[:2] if x} | {v[0] for v in CARTERA.values()}
     assert len(plan(DOM)) >= len(unidades())  # el domingo se revisa todo
 
 

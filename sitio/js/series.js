@@ -3,8 +3,8 @@
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const TRIMESTRES = ["primer", "segundo", "tercer", "cuarto"];
-export const FRECUENCIAS = { A: "anual", T: "trimestral", M: "mensual", S: "semanal", D: "diaria" };
-const PREVIO = { A: "año anterior", T: "trimestre anterior", M: "mes anterior", S: "semana anterior", D: "dato anterior" };
+export const FRECUENCIAS = { A: "anual", T: "trimestral", B: "semestral", M: "mensual", S: "semanal", D: "diaria" };
+const PREVIO = { A: "año anterior", T: "trimestre anterior", B: "semestre anterior", M: "mes anterior", S: "semana anterior", D: "dato anterior" };
 
 const DIA = 864e5;
 export function fechaInicio(p) {
@@ -34,7 +34,7 @@ export function desplazar(p, pasos) {
   }
   return null; // en datos diarios y semanales se usa la observación previa disponible
 }
-const PASOS_ANIO = { A: 1, T: 4, M: 12 };
+const PASOS_ANIO = { A: 1, T: 4, M: 12, B: 12 }; // un dato semestral lleva el mes de la medición: 2026-06 o 2026-12
 /** Una serie con cambio de metodología trae `empalme.desde`: los datos de un lado no se comparan con los del otro. */
 export const cruza = (s, a, b) => !!s.empalme && (a < s.empalme.desde) !== (b < s.empalme.desde);
 
@@ -82,7 +82,7 @@ const relativa = (s) => s.tipo === "nivel" || s.tipo === "indice";
 
 /** Posición del dato con que se compara el dato i, o -1. `indice` es Map(periodo → posición). */
 export function anterior(s, indice, i, anual) {
-  const p = s.datos[i][0], q = desplazar(p, -(anual ? PASOS_ANIO[s.frecuencia] : 1));
+  const p = s.datos[i][0], q = desplazar(p, -(anual ? PASOS_ANIO[s.frecuencia] : s.frecuencia === "B" ? 6 : 1));
   if (q !== null) return cruza(s, p, q) ? -1 : indice.get(q) ?? -1;
   // Antes de los reportes semanales solo hay cierres de mes: no son "la semana anterior".
   if (!anual) return i > 0 && s.frecuencia === "S" && fechaInicio(p) - fechaInicio(s.datos[i - 1][0]) > 16 * DIA ? -1 : i - 1;

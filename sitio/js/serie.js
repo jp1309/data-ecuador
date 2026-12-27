@@ -4,8 +4,8 @@ import { $, avisoAtraso, botonEnlace, botonImagen, cambios, color, conPrecios, d
 import { FRECUENCIAS, admite, cambio, conSigno, cruza, decimales, fechaFin, fechaInicio, nombrePeriodo, numero, resumen, transformar, ultimo } from "./series.js";
 import { control, limites, rangoAUrl, rangoDeUrl, recortar } from "./tiempo.js";
 
-const MODOS = { nivel: "Nivel", var_previa: { D: "Variación diaria", S: "Variación semanal", M: "Variación mensual", T: "Variación trimestral", A: "Variación anual" }, var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", real: "Valores reales", var_real: "Variación anual real" };
-const CLAVES = { D: ["1M", "3M", "6M", "EA", "1A", "5A", "TODO"], S: ["3M", "6M", "EA", "1A", "3A", "TODO"], M: ["1A", "3A", "5A", "10A", "TODO"], T: ["1A", "3A", "5A", "10A", "TODO"], A: ["10A", "TODO"] };
+const MODOS = { nivel: "Nivel", var_previa: { D: "Variación diaria", S: "Variación semanal", M: "Variación mensual", B: "Variación semestral", T: "Variación trimestral", A: "Variación anual" }, var_anual: "Variación anual", suma12: "Suma de 12 meses", var_suma12: "Variación de la suma de 12 meses", real: "Valores reales", var_real: "Variación anual real" };
+const CLAVES = { D: ["1M", "3M", "6M", "EA", "1A", "5A", "TODO"], S: ["3M", "6M", "EA", "1A", "3A", "TODO"], M: ["1A", "3A", "5A", "10A", "TODO"], T: ["1A", "3A", "5A", "10A", "TODO"], B: ["3A", "5A", "10A", "TODO"], A: ["10A", "TODO"] };
 const url = new URLSearchParams(location.search), ultimoPrimero = (s) => s.datos.find((d) => d[1] !== null)[0];
 
 try {
@@ -23,7 +23,7 @@ try {
   $("#cifra").replaceChildren(html("p", { clase: "cifra" }, numero(r.valor, decimales(s)), s.unidad.startsWith("%") ? html("small", {}, " %") : ""),
     html("div", {}, html("p", { clase: "unidad" }, `${inicial(s.unidad)}. ${inicial(nombrePeriodo(r.periodo, true))} `, avisoAtraso(s)), cambios(s, r.comparaciones)));
 
-  const estado = { modo: admite[url.get("modo")]?.(s) ? url.get("modo") : "nivel", rango: rangoDeUrl(url, CLAVES[s.frecuencia], { D: "1A", S: "1A", M: "5A", T: "5A", A: "TODO" }[s.frecuencia]) };
+  const estado = { modo: admite[url.get("modo")]?.(s) ? url.get("modo") : "nivel", rango: rangoDeUrl(url, CLAVES[s.frecuencia], { D: "1A", S: "1A", M: "5A", T: "5A", B: "TODO", A: "TODO" }[s.frecuencia]) };
   let t = transformar(s, estado.modo);
   const fin = () => fechaFin(ultimo(t.datosT).periodo);
   let pintarEn;
@@ -56,7 +56,7 @@ try {
 
   // Estadísticas: siempre sobre el nivel publicado, con la fecha de cada extremo.
   const con = s.datos.filter((d) => d[1] !== null), propios = con.filter((d) => !s.empalme || d[0] >= s.empalme.desde), extremo = (d, f) => d.reduce((a, b) => (f(b[1], a[1]) ? b : a)), corte = limites({ clave: "1A" }, fechaFin(r.periodo))[0];
-  const anio = con.filter((d) => fechaFin(d[0]) >= corte), fila = (n, d) => [n, `${valorTexto(s, d[1])}`, nombrePeriodo(d[0])], max = (a, b) => a > b, min = (a, b) => a < b;
+  const anio = propios.filter((d) => fechaFin(d[0]) >= corte), fila = (n, d) => [n, `${valorTexto(s, d[1])}`, nombrePeriodo(d[0])], max = (a, b) => a > b, min = (a, b) => a < b;
   const filas = [["Último dato", valorTexto(s, r.valor), nombrePeriodo(r.periodo)], ...r.comparaciones.map((c) => { const v = s.datos.find((d) => d[0] === c.periodo); return fila(c.anual ? "Un año antes" : "Dato anterior", v); }),
     ...(anio.length > 3 ? [fila("Máximo en 12 meses", extremo(anio, max)), fila("Mínimo en 12 meses", extremo(anio, min))] : []), fila(s.empalme ? `Máximo desde ${s.empalme.desde.slice(0, 4)}` : "Máximo de la serie", extremo(propios, max)), fila(s.empalme ? `Mínimo desde ${s.empalme.desde.slice(0, 4)}` : "Mínimo de la serie", extremo(propios, min))];
   $("#cifras").replaceChildren(...filas.map(([n, v, p]) => html("div", {}, html("dt", {}, n), html("dd", {}, html("strong", {}, v), html("span", {}, p)))));

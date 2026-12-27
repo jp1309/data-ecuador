@@ -9,8 +9,8 @@ from __future__ import annotations
 
 SECTORES = [
     ("actividad", "Actividad económica", "Producto interno bruto (PIB), actividad mensual, confianza, cemento, vehículos nuevos y pagos."),
-    ("precios", "Precios", "Índice de precios al consumidor (IPC), precios al productor y tipo de cambio real."),
-    ("empleo", "Empleo", "Tasas de empleo, subempleo y desempleo, por área, sexo y ciudad, y salario básico."),
+    ("precios", "Precios", "Índice de precios al consumidor (IPC), canasta básica, precios al productor y tipo de cambio real."),
+    ("empleo", "Empleo y pobreza", "Tasas de empleo y desempleo por área, sexo y ciudad, salario básico, pobreza y desigualdad."),
     ("externo", "Sector externo", "Comercio exterior por producto y país, balanza de pagos trimestral, remesas e inversión."),
     ("petroleo", "Petróleo y energía", "Producción diaria y mensual, exportación, precios del crudo y derivados importados."),
     ("fiscal", "Finanzas públicas", "Ingresos, gastos, resultado, recaudación y deuda pública, en dólares y como porcentaje del producto interno bruto (PIB)."),
@@ -564,8 +564,22 @@ MAPA = [
 CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
          ("produccion-diaria", "Petróleo, miles de barriles"), ("oro-diario", "Oro, USD/onza"), ("sofr-diaria", "Tasa SOFR")]
 
+INEC = "Instituto Nacional de Estadística y Censos (INEC)"
+POBREZA = {f"pobreza-{k}": (f"Pobreza por ingresos, {t}", c) for k, t, c in (("nacional", "nacional", "Nacional"), ("urbana", "área urbana", "Urbana"), ("rural", "área rural", "Rural"))}
+POBREZA |= {f"pobreza-extrema-{k}": (f"Pobreza extrema por ingresos, {t}", c) for k, t, c in (("nacional", "nacional", "Nacional"), ("urbana", "área urbana", "Urbana"), ("rural", "área rural", "Rural"))}
+POBREZA |= {f"gini-{k}": (f"Desigualdad del ingreso, índice de Gini, {t}", c) for k, t, c in (("nacional", "nacional", "Nacional"), ("urbano", "área urbana", "Urbano"), ("rural", "área rural", "Rural"))}
+NOTA_POBREZA = ("Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU), junio y diciembre de cada año. Son estimaciones de una muestra. "
+                "El INEC recalculó las cifras de septiembre de 2020 a mayo de 2021 para que sean comparables.")
+NOTA_CANASTA = ("Costo mensual de la canasta, en dólares corrientes. Desde julio de 2026 el INEC publica la Canasta Familiar Básica de Consumo, que reemplaza a la Canasta Familiar Básica de 1982, "
+                "y advierte que no son comparables.")
+CARTERA = {"pct": ("cartera-vencida-pct", "Cartera vencida del sistema financiero, en % de la cartera", "Sistema financiero"),
+           "pct-bancos": ("cartera-vencida-pct-bancos", "Cartera vencida de los bancos privados, en % de la cartera", "Bancos privados"),
+           "pct-cooperativas": ("cartera-vencida-pct-cooperativas", "Cartera vencida de las cooperativas, en % de la cartera", "Cooperativas")}
+NOTA_CARTERA = ("Cartera vencida, incluida la que no devenga intereses, dividida para la cartera total de créditos al sector privado, al cierre de mes. Cálculo de este portal con datos del Banco Central del Ecuador (BCE); "
+                "puede diferir de la morosidad que publica la Superintendencia de Bancos. Los últimos meses son provisionales.")
+
 # Series que el buscador muestra antes cuando varias coinciden, además de las de la portada.
-BUSCADAS = ["vehiculos", "exp-camaron", "exp-banano", "tasa-activa", "remesas", "salario-basico", "deuda-externa", "exportaciones", "importaciones", "inversion-directa", "tipo-cambio-real", "cartera-vencida", "pib-real-pc", "sri-iva"]
+BUSCADAS = ["vehiculos", "exp-camaron", "exp-banano", "tasa-activa", "remesas", "salario-basico", "deuda-externa", "exportaciones", "importaciones", "inversion-directa", "tipo-cambio-real", "cartera-vencida-pct", "canasta-basica", "pobreza-nacional", "gini-nacional", "pib-real-pc", "sri-iva"]
 
 # Portada: doce indicadores, uno por cada pregunta básica sobre la economía. Cada uno lleva la medida que mejor
 # se entiende sola y, como apoyo, otra serie o la suma de 12 meses de la misma ("suma12"), que quita la estacionalidad.
@@ -627,6 +641,7 @@ PANELES = {
         p("Inflación anual por división de consumo", *[f"inflacion-{d[2]}" for d in DIVISIONES], forma="comparacion"),
         p("Inflación anual de alimentos y de transporte", "inflacion-alimentos", "inflacion-transporte"),
         p("Índice de precios al consumidor, general", "ipc"),
+        p("Costo de la canasta básica", "canasta-basica"),
         p("Inflación anual de Ecuador y de Estados Unidos", "inflacion-anual", "inflacion-eeuu"),
         p("Precios al productor, variación anual", "inpp-interno-anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor y tipo de cambio real"),
         p("Tipo de cambio efectivo real", "tipo-cambio-real"),
@@ -644,6 +659,10 @@ PANELES = {
         p("Empleo adecuado o pleno, nacional trimestral", "adecuado-nacional-t"),
         p("Salario básico unificado", "salario-basico", seccion="Salarios"),
         p("Salario promedio con décimos, índice real", "salario-real-indice"),
+        p("Pobreza por ingresos, nacional", "pobreza-nacional", seccion="Pobreza y desigualdad"),
+        p("Pobreza por ingresos, por área", "pobreza-urbana", "pobreza-rural"),
+        p("Pobreza extrema por ingresos", "pobreza-extrema-nacional", "pobreza-extrema-urbana", "pobreza-extrema-rural"),
+        p("Desigualdad del ingreso, índice de Gini", "gini-nacional", "gini-urbano", "gini-rural"),
     ],
     "externo": [
         p("Balanza comercial", "balanza-comercial", forma="barras", seccion="Comercio exterior mensual"),
@@ -734,6 +753,7 @@ PANELES = {
         p("Microcrédito: tasas efectivas", "tasa-micro-simple", "tasa-micro-minorista", "tasa-micro-ampliada"),
         p("Productivo: tasas efectivas", "tasa-empresarial", "tasa-pymes", "tasa-corporativo"),
         p("Cartera vencida del sistema financiero", "cartera-vencida"),
+        p("Cartera vencida, en % de la cartera", "cartera-vencida-pct", "cartera-vencida-pct-bancos", "cartera-vencida-pct-cooperativas"),
     ],
     "riesgo": [
         p("Riesgo país, dato diario", "riesgo-pais-diario"),

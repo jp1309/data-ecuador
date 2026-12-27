@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
 from . import agenda, almacen, bcedata, calendario, imaec, indicadores, inec, periodos, semanal, sri
-from .catalogo import (AMBITOS, BCE, BUSCADAS, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, MAPA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
+from .catalogo import (AMBITOS, BCE, BUSCADAS, CARTERA, CINTA, CUADROS, DOMINIOS, EMPLEO, EMPLEO_T, IMAEC, INDICADORES, INEC, MAPA, NOTA_CANASTA, NOTA_CARTERA, NOTA_POBREZA, POBREZA, MUSD, NOTA_EMPLEO, NOTA_IMAEC, PANELES, PB, PCT, PORTADA, PP, RMS,
                        SECTORES, SEMANAL, SRI)
 from .red import ErrorDeFuente
 
@@ -34,6 +34,8 @@ FUENTES = {
 
 def decimales(serie: dict) -> int:
     """Decimales que se muestran en pantalla. Las descargas llevan siempre el valor completo."""
+    if serie["id"].startswith(("gini-", "canasta-")):
+        return 3 if serie["id"].startswith("gini-") else 2
     if serie["unidad"] in ("vehículos", PB, "USD por onza troy", "USD por mes"):
         return 0
     if serie["unidad"] in ("USD por barril", PCT) or serie["id"] == "inflacion-mensual":
@@ -152,10 +154,25 @@ def _cuadro_bcedata(reg: Registro, c: dict, estructuras: dict[int, dict]) -> Non
 
 
 def series_inec(reg: Registro) -> None:
-    for unidad, tarea in (("inec:trimestral", series_inec_trimestral), ("inec:mensual", series_inec_mensual)):
+    for unidad, tarea in (("inec:trimestral", series_inec_trimestral), ("inec:mensual", series_inec_mensual), ("inec:canasta", serie_canasta), ("inec:pobreza", series_pobreza)):
         if reg.toca(unidad):
             with reg.consultando(unidad):
                 tarea(reg)
+
+
+def serie_canasta(reg: Registro) -> None:
+    reg.guardar("inec", {"id": "canasta-basica", "nombre": "Costo de la canasta familiar básica", "corto": "Canasta básica", "unidad": "USD por mes", "tipo": "nivel", "dif": None, "sector": "precios", "frecuencia": "M",
+                         "nota": NOTA_CANASTA, "fuente": INEC, "fuente_url": inec.CANASTA, "cuadro": "Serie histórica del costo de la canasta", "datos": inec.canasta(),
+                         "empalme": {"desde": "2026-07", "texto": "en julio de 2026 el INEC cambió la canasta básica por una nueva, que no es comparable"}}, rango=(50, 5000))
+
+
+def series_pobreza(reg: Registro) -> None:
+    datos = inec.pobreza()
+    for id_, (nombre, corto) in POBREZA.items():
+        gini = id_.startswith("gini-")
+        reg.guardar("inec", {"id": id_, "nombre": nombre, "corto": corto, "unidad": "índice de 0 a 1" if gini else "% de la población", "tipo": "tasa", "dif": "puntos" if gini else PP, "sector": "empleo", "frecuencia": "B",
+                             "nota": NOTA_POBREZA + (" Cero es igualdad total y uno es desigualdad total." if gini else ""), "fuente": INEC, "fuente_url": inec.POBREZA, "cuadro": "Tabulados de pobreza y desigualdad",
+                             "datos": datos[id_]}, rango=(0, 1) if gini else (0, 100))
 
 
 def series_inec_mensual(reg: Registro) -> None:
@@ -193,6 +210,10 @@ def series_semanales(reg: Registro) -> None:
         if id_m:
             reg.guardar("semanal", {**base, "id": id_m, "nombre": f"{nombre}, cierre de mes", "frecuencia": "M", "datos": datos["meses"][clave],
                                     "nota": "Saldo al final del mes. Los últimos meses son provisionales."})
+
+    for clave, (id_, nombre, corto) in CARTERA.items():
+        reg.guardar("semanal", {**comun, "id": id_, "nombre": nombre, "corto": corto, "unidad": "% de la cartera", "tipo": "tasa", "dif": PP, "frecuencia": "M", "cuadro": "Hoja IMS14, crédito al sector privado",
+                                "nota": NOTA_CARTERA, "datos": datos["meses"][clave]}, rango=(0, 100))
 
 
 def series_indicadores(reg: Registro) -> None:
@@ -269,6 +290,7 @@ def reglas() -> dict[str, tuple[str | None, int]]:
     r |= {v[0]: (None, 45) for v in SRI["recaudacion"].values()} | {v[0]: (None, 30) for v in SRI["vehiculos"].values()}
     r |= {v[0]: ("Reporte de Datos Monetario Semanal", 20) if v[0].startswith("reservas") else (None, 20) for v in SEMANAL.values() if v[0]}
     r |= {v[1]: (None, 45) for v in SEMANAL.values() if v[1]}
+    r |= {v[0]: (None, 45) for v in CARTERA.values()} | {k: (None, 60) for k in POBREZA} | {"canasta-basica": (None, 15)}
     r["reservas"] = ("Reporte de Datos Monetario Semanal", 12)
     r |= {x["id"]: (x.get("publicacion"), x["rezago"]) for x in INDICADORES}
     r |= {x[1]: ("Reporte del IMAEc", 90) for x in IMAEC}
@@ -288,6 +310,8 @@ def unidades() -> dict[str, dict]:
     u["imaec"] = dict(frecuencia="M", publicacion="Reporte del IMAEc", ids=[x[1] for x in IMAEC])
     u["inec:mensual"] = dict(frecuencia="M", publicacion=None, ids=[f"{k}-{a}" for k in EMPLEO for a in AMBITOS], desde=15)
     u["inec:trimestral"] = dict(frecuencia="T", publicacion=None, ids=[f"{k}-{d}-t" for k in EMPLEO_T for d in DOMINIOS])
+    u["inec:canasta"] = dict(frecuencia="M", publicacion=None, ids=["canasta-basica"], desde=4)
+    u["inec:pobreza"] = dict(frecuencia="B", publicacion=None, ids=list(POBREZA), desde=20)
     u |= {f"sri:{cual}": dict(frecuencia="M", publicacion=None, ids=[v[0] for v in conceptos.values()]) for cual, conceptos in SRI.items()}
     return u
 
@@ -338,7 +362,7 @@ def publicar_indices(reg: Registro, consultadas: list[str]) -> None:
     def recorte(id_):
         if id_ not in por_id:
             return None
-        n = {"M": 121, "T": 61, "A": 26, "S": 270, "D": 1850}[por_id[id_]["frecuencia"]]
+        n = {"B": 22, "M": 121, "T": 61, "A": 26, "S": 270, "D": 1850}[por_id[id_]["frecuencia"]]
         return {**por_id[id_], "datos": completas[id_]["datos"][-n:]}
     almacen.escribir("portada.json", {"grupos": [{"nombre": g, "indicadores": [{"titulo": t, "id": i, "serie": recorte(i), "apoyo": {"titulo": at, **({"modo": a} if a == "suma12" else {"serie": recorte(a)})}}
                                                                                for i, t, a, at in lista]} for g, lista in PORTADA],

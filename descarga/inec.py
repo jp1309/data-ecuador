@@ -1,4 +1,4 @@
-"""Instituto Nacional de Estadística y Censos (INEC): tabulados mensuales de empleo.
+"""Instituto Nacional de Estadística y Censos (INEC): empleo, pobreza y canasta básica.
 
 Fuente: Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU). Cada mes tiene una página
 con un Excel que contiene la serie completa desde 2007.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 import io
 import re
+import zipfile
 from datetime import date
 
 from openpyxl import load_workbook
@@ -114,3 +115,70 @@ def empleo(hoy: date | None = None) -> tuple[dict[str, list], str]:
                 raise ErrorDeFuente(f"INEC: el Excel de {p} termina en {datos['adecuado-nacional'][-1][0]}")
             return datos, pagina
     raise ErrorDeFuente("INEC: no se encontró el Excel de empleo en los últimos seis meses. " + "; ".join(errores[:2]))
+
+
+CANASTA = f"{SITIO}/canasta/"
+POBREZA = f"{SITIO}/pobreza-por-ingresos/"
+HOJAS_POBREZA = {"1.1.1.": "pobreza-nacional", "1.1.2.": "pobreza-urbana", "1.1.3.": "pobreza-rural", "1.2.1.": "pobreza-extrema-nacional", "1.2.2.": "pobreza-extrema-urbana",
+                 "1.2.3.": "pobreza-extrema-rural", "2.1.": "gini-nacional", "2.2.": "gini-urbano", "2.3.": "gini-rural"}
+
+
+def interpretar_canasta(contenido: bytes) -> list:
+    """[[mes, costo en USD], ...] de la hoja con un año por fila y un mes por columna."""
+    libro = load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    hoja = next((h for h in libro.worksheets if "costo_serie" in normalizar(h.title)), None)
+    filas = list(hoja.iter_rows(values_only=True)) if hoja else []
+    i = next((n for n, f in enumerate(filas) if f and normalizar(str(f[0] or "")) == "periodo"), None)
+    if i is None or [normalizar(str(x)) for x in filas[i][1:13]] != NOMBRES:
+        raise ErrorDeFuente("INEC canasta: cambió el encabezado de la serie histórica")
+    datos = [[f"{f[0]}-{m:02d}", float(v)] for f in filas[i + 1:] if re.fullmatch(r"\d{4}", str(f[0] or "")) for m, v in enumerate(f[1:13], 1) if isinstance(v, (int, float))]
+    if not datos:
+        raise ErrorDeFuente("INEC canasta: la serie llegó vacía")
+    return sorted(datos)
+
+
+def canasta() -> list:
+    enlaces = re.findall(r'href="([^"]+/DECON_01_CFBC_costo_var_nacional_(\d{4})_(\d{2})\.xlsx)"', pedir(CANASTA).text)
+    if not enlaces:
+        raise ErrorDeFuente("INEC canasta: la página no enlaza el Excel con la serie histórica")
+    url, anio, mes = max(enlaces, key=lambda x: x[1:])
+    datos = interpretar_canasta(pedir(html.unescape(url), limite=120).content)
+    if datos[-1][0] != f"{anio}-{mes}":
+        raise ErrorDeFuente(f"INEC canasta: el Excel de {anio}-{mes} termina en {datos[-1][0]}")
+    return datos
+
+
+def interpretar_pobreza(contenido: bytes) -> dict[str, list]:
+    """{"pobreza-nacional": [["2026-06", tasa], ...], ...}. Cada hoja lista los junios y después los diciembres."""
+    libro = load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    salida = {}
+    for hoja in libro.worksheets:
+        id_ = next((v for k, v in HOJAS_POBREZA.items() if hoja.title.strip().startswith(k)), None)
+        if not id_:
+            continue
+        filas, mes, datos = [f[:4] for f in hoja.iter_rows(values_only=True, max_col=4)], None, []
+        i = next((n for n, f in enumerate(filas) if f[1] and normalizar(str(f[1])) == "periodo"), None)
+        esperado = "gini" if id_.startswith("gini") else "incidencia"
+        if i is None or esperado not in normalizar(str(filas[i][3] or "")):
+            raise ErrorDeFuente(f"INEC pobreza: cambió el encabezado de la hoja {hoja.title!r}")
+        for f in filas[i + 1:]:
+            mes = {"junio": "06", "diciembre": "12"}.get(normalizar(str(f[1] or "")), mes)
+            anio = re.match(r"\s*(20\d\d)\b", str(f[2] or ""))
+            if mes and anio and isinstance(f[3], (int, float)):  # "-": sin representatividad en ese dominio
+                datos.append([f"{anio[1]}-{mes}", float(f[3])])
+        salida[id_] = sorted(datos)
+    if set(salida) != set(HOJAS_POBREZA.values()) or not all(salida.values()) or len({d[-1][0] for d in salida.values()}) != 1:
+        raise ErrorDeFuente("INEC pobreza: faltan hojas o no terminan en el mismo periodo")
+    return salida
+
+
+def pobreza() -> dict[str, list]:
+    enlaces = re.findall(r'href="([^"]+/(20\d\d)/([^/"]+)/tabulados_pobreza[^/"]*\.zip)"', pedir(POBREZA).text, re.I)
+    if not enlaces:
+        raise ErrorDeFuente("INEC pobreza: la página no enlaza los tabulados")
+    url = max(enlaces, key=lambda x: (x[1], NOMBRES.index(normalizar(x[2])) if normalizar(x[2]) in NOMBRES else -1))[0]
+    with zipfile.ZipFile(io.BytesIO(pedir(html.unescape(url), limite=120).content)) as z:
+        nombre = next((n for n in z.namelist() if n.lower().endswith(".xlsx")), None)
+        if not nombre:
+            raise ErrorDeFuente("INEC pobreza: el archivo comprimido no trae un Excel")
+        return interpretar_pobreza(z.read(nombre))

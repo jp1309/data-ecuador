@@ -100,3 +100,9 @@ test("los valores reales descuentan la inflación con el índice del periodo", (
   assert.equal(red(transformar({ ...m, frecuencia: "T", datos: [["2024-T1", 100]] }, "real").datosT[0][1]), 110);
   assert.equal(transformar({ ...m, ipc: undefined }, "real"), null);
 });
+
+test("un dato semestral se compara con seis meses antes y con un año antes", () => {
+  const s = { tipo: "tasa", frecuencia: "B", unidad: "%", dif: "puntos porcentuales", datos: [["2019-12", 25], ["2020-12", 33], ["2021-06", 32], ["2021-12", 28]] };
+  assert.deepEqual(transformar(s, "var_previa").datosT.map((d) => d[1]), [null, null, -1, -4]); // junio de 2020 no existe
+  assert.deepEqual(transformar(s, "var_anual").datosT.map((d) => d[1]), [null, 8, null, -5]);
+});

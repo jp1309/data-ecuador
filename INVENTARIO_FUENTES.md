@@ -9,6 +9,8 @@ Estado comprobado el 23 de diciembre de 2026 (hora de Ecuador), desde el entorno
 | Series de datos de la portada, BCE. Datos diarios, PIB interanual y pagos | `contenido.bce.fin.ec/wp-content/uploads/ESTADISTICAS-ECONOMICAS/indicadores/` | JSON | 15 | Funciona | `descarga/indicadores.py` |
 | Indicador Mensual de Actividad Económica del Ecuador (IMAEc), BCE | `contenido.bce.fin.ec/imaec-cuadros-de-resultados/` | Excel | 17 | Funciona | `descarga/imaec.py` |
 | Empleo (ENEMDU), Instituto Nacional de Estadística y Censos (INEC) | `www.ecuadorencifras.gob.ec` | Excel, un enlace nuevo por mes o trimestre | 59 | Funciona | `descarga/inec.py` |
+| Canasta familiar básica, INEC | `www.ecuadorencifras.gob.ec/canasta/` | Excel mensual con la serie completa | 1 | Funciona | `descarga/inec.py` |
+| Pobreza y desigualdad, INEC | `www.ecuadorencifras.gob.ec/pobreza-por-ingresos/` | Excel comprimido, junio y diciembre | 9 | Funciona | `descarga/inec.py` |
 | Recaudación desde 2017 y vehículos desde 2018, Servicio de Rentas Internas (SRI) | `descargas.sri.gob.ec` | CSV, alrededor de 100 MB por archivo | 9 | Funciona | `descarga/sri.py` |
 | Calendario de publicaciones, BCE | `contenido.bce.fin.ec` | CSV separado por punto y coma | No aplica | Funciona, hasta el 31 de diciembre de 2026 | `descarga/calendario.py` |
 
@@ -134,6 +136,7 @@ No se ha comprobado que los servidores de GitHub Actions puedan leer estas fuent
 
 ## Pendientes
 
-- Series de electricidad.
+- Series de electricidad. El tablero de CELEC tiene producción diaria desde 2020, solo de algunas centrales. No se halló una serie nacional.
+- Morosidad de la Superintendencia de Bancos: su sitio está bloqueado en el entorno de desarrollo. Se usa la cartera vencida del BCE.
 - Índice semanal de actividad (segunda fase).
 - Calendario 2027 del BCE, cuando se publique.
