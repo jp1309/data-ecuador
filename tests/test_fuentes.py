@@ -6,7 +6,7 @@ from datetime import date, datetime
 import pytest
 from openpyxl import Workbook
 
-from descarga import bcedata, boletin, calendario, imaec, indicadores, inec, semanal, sri
+from descarga import bcedata, boletin, calendario, cnt, imaec, indicadores, inec, semanal, sri
 from descarga.actualizar import atraso, decimales, es_flujo
 from descarga.red import ErrorDeFuente
 
@@ -265,3 +265,34 @@ def test_cartera_vencida_en_porcentaje():
         h.append([bloque, *[1] * 14]), h.append(["   Cartera", *[200] * 14]), h.append(["      Por vencer", *[190] * 14]), h.append(["      Vencida (2)", *range(1, 15)])
     d = semanal.cartera_vencida(libro)
     assert d["pct-bancos"][0] == ["2025-01", 0.5] and d["pct"][-1] == ["2026-01", 6.5]  # las semanas no entran
+
+
+# Cuentas nacionales trimestrales (números ficticios)
+def _cnt(pib_industrias=(1.0, 2.0), fin="2026.II"):
+    from descarga.catalogo import CNT_INDUSTRIAS
+    gasto, industrias = Workbook(), Workbook()
+    for libro, hojas, nombres in ((gasto, ("Dem_Ivol_ajus_vQ", "Dem_Ivol_ajus_vY"), ["PIB", "Gasto de Consumo final  Hogares (*)", "Gasto de Consumo final Gobierno General", "FBKF", "Exportaciones de bienes", "Importaciones de bienes"]),
+                                  (industrias, ("Of_Ivol_ajus_agr_vQ",), [*CNT_INDUSTRIAS, "VAB TOTAL", "Otros Elementos del PIB", "PIB"])):
+        for hoja in hojas:
+            h = libro.create_sheet(hoja)
+            h.append(["Título"]), h.append(["   Industrias" if libro is industrias else "Variables", *nombres]), h.append(["Trimestres"]), h.append(["2000.I"])
+            for k, p in enumerate(("2026.I", fin)):
+                h.append([p, *[pib_industrias[k] if libro is industrias and n == "PIB" else float(k + 1) for n in nombres]])
+            h.append(["Nota: 2026.IV no es un dato"])
+    return _bytes(gasto), _bytes(industrias), CNT_INDUSTRIAS
+
+
+def test_cnt_lee_gasto_e_industrias():
+    d = cnt.interpretar(*_cnt(), "2026-T2")
+    assert len(d) == 27 and d["industria-minas"] == [["2026-T1", 1.0], ["2026-T2", 2.0]] and d["pib-interanual"][-1] == ["2026-T2", 2.0]
+    with pytest.raises(ErrorDeFuente):
+        cnt.interpretar(*_cnt(pib_industrias=(1.0, 2.5)), "2026-T2")  # el PIB debe ser el mismo en los dos archivos
+    with pytest.raises(ErrorDeFuente):
+        cnt.interpretar(*_cnt(), "2026-T3")  # el nombre del archivo promete un trimestre que no trae
+
+
+def test_cnt_elige_la_ultima_edicion_completa():
+    a = lambda n: f'<a href="/d/{n}.xlsx">'
+    pagina = "".join(map(a, ["tou_136_202602", "vab_136_202602", "vab_4g_137_202603", "vab_p_np_137_202603", "vab_137_202603"]))
+    assert cnt.ultima_edicion(pagina)[2] == "2026-T2"  # la 137 todavía no trae los dos archivos
+    assert cnt.ultima_edicion(pagina + a("tou_137_202603")) == (f"{cnt.SITIO}/d/tou_137_202603.xlsx", f"{cnt.SITIO}/d/vab_137_202603.xlsx", "2026-T3")

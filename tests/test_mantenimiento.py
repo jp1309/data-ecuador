@@ -101,3 +101,13 @@ def test_descripcion_con_formato_del_portal():
     s = {"nombre": "Inflación anual", "unidad": "% frente al mismo mes del año anterior", "dec": 1, "ultimos": [["2026-10", 1.4], ["2026-11", 2.04]], "desde": "2006-01", "fuente": "BCE"}
     assert paginas.descripcion_serie(s) == "Inflación anual en Ecuador: 2,0 % frente al mismo mes del año anterior, noviembre de 2026. Gráfico e historia desde 2006, con descarga en Excel. Fuente: BCE."
     assert paginas.numero(-1234.56, 1) == "−1.234,6" and paginas.periodo("2026-12-24") == "24 de diciembre de 2026"
+
+
+def test_avisa_si_el_calendario_daba_algo_por_publicado():
+    s = {"origen": "bcedata", "cuadro": "PIB", "fuente_url": "https://example.org", "frecuencia": "T", "ultimos": [["2026-T1", 1], ["2026-T2", 2]], "atraso": {"periodo": "2026-T3", "fecha": "2026-12-24", "criterio": "calendario"}}
+    detenida = {**s, "cuadro": "Confianza", "frecuencia": "M", "ultimos": [["2026-04", 1], ["2026-05", 2]], "atraso": {"periodo": "2026-10", "fecha": "2026-11-30", "criterio": "calendario"}}
+    faltan = aviso.ausentes([s, {**s, "id": "otra"}, detenida, {**s, "atraso": None}])
+    assert [(x["cuadro"], x["periodo"], x["n"]) for x in faltan] == [("PIB", "2026-T3", 2)]
+    api = Api()
+    aviso.avisar([], False, "jp1309/x", "https://e", api, faltan)
+    assert "falta 2026-T3" in api.pedidos[0][2]["body"]
