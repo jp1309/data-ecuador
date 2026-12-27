@@ -8,13 +8,13 @@ tipo: nivel (positivo), indice, saldo (puede ser negativo), tasa (el cambio se m
 from __future__ import annotations
 
 SECTORES = [
-    ("actividad", "Actividad económica", "Producto interno bruto (PIB), actividad mensual, confianza, cemento, vehículos nuevos y pagos."),
-    ("precios", "Precios", "Índice de precios al consumidor (IPC), canasta básica, precios al productor y tipo de cambio real."),
+    ("actividad", "Actividad económica", "Producto interno bruto (PIB), actividad mensual, confianza, cemento y vehículos nuevos."),
+    ("precios", "Precios", "Índice de precios al consumidor (IPC), canasta básica y precios al productor."),
     ("empleo", "Empleo y pobreza", "Tasas de empleo y desempleo por área, sexo y ciudad, salario básico, pobreza y desigualdad."),
-    ("externo", "Sector externo", "Comercio exterior por producto y país, balanza de pagos trimestral, remesas e inversión."),
+    ("externo", "Sector externo", "Comercio exterior por producto y país, tipo de cambio real, balanza de pagos trimestral, remesas e inversión."),
     ("petroleo", "Petróleo y energía", "Producción diaria y mensual, exportación, precios del crudo y derivados importados."),
     ("fiscal", "Finanzas públicas", "Ingresos, gastos, resultado, recaudación y deuda pública, en dólares y como porcentaje del producto interno bruto (PIB)."),
-    ("dinero", "Dinero y crédito", "Reservas internacionales, liquidez, depósitos, crédito por entidad y segmento, y tasas de interés."),
+    ("dinero", "Dinero y crédito", "Reservas internacionales, liquidez, depósitos, crédito por entidad y segmento, tasas de interés y sistema de pagos."),
     ("riesgo", "Riesgo país", "Riesgo país diario, precio de los bonos soberanos y tasas internacionales de referencia."),
 ]
 
@@ -238,7 +238,7 @@ CUADROS = [
     dict(grupo=87, frecuencia="Mensual", unidad_bce="Millones de USD", sector="externo", tipo="nivel", unidad=MUSD,
          publicacion="Boletín Analítico de la Balanza Comercial por Productos", rezago=60, nota="Valores FOB por país de origen.",
          series=[s(n, e, f"imp-de-{k}", f"Importaciones desde {e2}", e2) for n, e, k, e2 in ORIGENES]),
-    dict(grupo=6, frecuencia="Mensual", unidad_bce="Indice", sector="precios", tipo="indice", unidad="índice", rezago=30,
+    dict(grupo=6, frecuencia="Mensual", unidad_bce="Indice", sector="externo", tipo="indice", unidad="índice", rezago=30,
          nota="Índice del tipo de cambio efectivo real calculado por el Banco Central del Ecuador (BCE).",
          series=[s(749, "EFECTIVO REAL", "tipo-cambio-real", "Tipo de cambio efectivo real", "Tipo de cambio real")]),
     dict(grupo=66, frecuencia="Mensual", unidad_bce="Porcentaje", sector="precios", tipo="tasa", dif=PP, unidad=ANUAL, rezago=40, rango=(-80, 200),
@@ -335,8 +335,9 @@ CUADROS = [
     dict(grupo=8, frecuencia="Mensual", unidad_bce="Porcentaje", sector="riesgo", tipo="tasa", dif=PP, unidad=PCT, rezago=40, rango=(-10, 50),
          series=[s(781, "Tasa de interés Fondos", "fondos-federales", "Tasa de fondos federales de Estados Unidos", "Fondos federales"),
                  s(782, "Tasa PRIME", "tasa-prime", "Tasa PRIME de Nueva York", "PRIME"),
-                 s(788, "CME TERM SOFR 180", "sofr-180", "Tasa SOFR (Secured Overnight Financing Rate) a plazo de 180 días", "SOFR 180 días"),
-                 s(780, "Tasa de inflación", "inflacion-eeuu", "Inflación anual de Estados Unidos", "Inflación EE. UU.", rezago=75, unidad=ANUAL)]),
+                 s(788, "CME TERM SOFR 180", "sofr-180", "Tasa SOFR (Secured Overnight Financing Rate) a plazo de 180 días", "SOFR 180 días")]),
+    dict(grupo=8, frecuencia="Mensual", unidad_bce="Porcentaje", sector="precios", tipo="tasa", dif=PP, unidad=ANUAL, rezago=75, rango=(-10, 50),
+         series=[s(780, "Tasa de inflación", "inflacion-eeuu", "Inflación anual de Estados Unidos", "Inflación EE. UU.")]),
 ]
 
 CUADROS += [
@@ -507,7 +508,7 @@ SEMANAL = {
 HABILES = "La fuente repite el último valor en sábados y domingos; aquí se omiten esos días. "
 _BONO = dict(archivo="datos_bonos_soberanos.json", frecuencia="D", medida="Porcentaje del valor nominal", unidad="% del valor nominal", tipo="tasa", dif=PP,
              sector="riesgo", habiles=True, rezago=8, rango=(0, 250), nota=HABILES + "Precio de los bonos soberanos de Ecuador en el mercado internacional.")
-_PAGOS = dict(archivo="datos_pagos.json", frecuencia="M", medida="Millones de USD", unidad=MUSD, tipo="nivel", sector="actividad", rezago=70)
+_PAGOS = dict(archivo="datos_pagos.json", frecuencia="M", medida="Millones de USD", unidad=MUSD, tipo="nivel", sector="dinero", rezago=70)
 INDICADORES = [
     dict(id="riesgo-pais-diario", nombre="Riesgo país, dato diario", corto="Riesgo país", archivo="datos_formulario.json", indicador="Riesgo País", frecuencia="D",
          medida="Puntos Básicos", unidad=PB, tipo="tasa", dif=PB, sector="riesgo", habiles=True, rezago=8, rango=(0, 10000),
@@ -538,13 +539,14 @@ NOTA_IMAEC = "Indicador Mensual de Actividad Económica del Ecuador (IMAEc), del
 # Mapa de calor: suma de 12 meses y su variación frente a los 12 meses previos. Solo flujos mensuales e índices de volumen.
 MAPA = [
     ("Actividad", ["imaec-total", "imaec-no-petrolero", "imaec-agricultura", "imaec-manufactura", "imaec-construccion", "imaec-comercio", "imaec-servicios"]),
-    ("Consumo y pagos", ["vehiculos", "motocicletas", "cemento-despachos", "pagos-spi", "pagos-sci", "pagos-cheques"]),
+    ("Vehículos y cemento", ["vehiculos", "motocicletas", "cemento-despachos"]),
     ("Exportaciones", ["exportaciones-petroleras", "exportaciones-no-petroleras", "exp-camaron", "exp-banano", "exp-cacao", "exp-mineros", "exp-flores"]),
     ("Importaciones", ["imp-consumo", "imp-materias-primas", "imp-capital", "imp-combustibles"]),
     ("Volumen de comercio exterior", ["vol-exp-total", "vol-exp-petroleo", "vol-exp-camaron", "vol-exp-banano", "vol-exp-cacao", "vol-imp-total", "vol-imp-materias-primas", "vol-imp-consumo", "vol-imp-capital"]),
     ("Petróleo", ["produccion-total", "xcrudo-volumen", "derivados-produccion", "der-volumen-diesel", "der-volumen-nafta"]),
     ("Recaudación", ["sri-total", "sri-iva", "sri-renta", "sri-ice"]),
     ("Crédito nuevo", ["ops-corporativo", "ops-empresarial", "ops-pymes", "ops-consumo", "ops-micro-simple", "ops-inmobiliario"]),
+    ("Sistema de pagos", ["pagos-spi", "pagos-sci", "pagos-cheques"]),
 ]
 # Cinta de datos diarios en la portada.
 CINTA = [("riesgo-pais-diario", "Riesgo país"), ("wti-diario", "Crudo WTI, USD/barril"), ("bono-2035", "Bono soberano 2035"),
@@ -631,7 +633,6 @@ PANELES = {
         p("Vehículos nuevos, sin motocicletas", "vehiculos"),
         p("Vehículos nuevos eléctricos e híbridos, sin motocicletas", "vehiculos-electricos", "vehiculos-hibridos"),
         p("Motocicletas nuevas", "motocicletas"),
-        p("Sistema de Pagos Interbancarios (SPI), monto mensual", "pagos-spi"),
         p("Índice de Expectativas de la Economía, global", "expectativas", seccion="Confianza y expectativas"),
         p("Índice de Expectativas de la Economía, por sector", "expectativas", "expectativas-comercio", "expectativas-construccion", "expectativas-manufactura", "expectativas-servicios", forma="comparacion"),
         p("Índice de Confianza del Consumidor", "confianza-consumidor", "confianza-presente", "confianza-futura"),
@@ -644,8 +645,7 @@ PANELES = {
         p("Índice de precios al consumidor, general", "ipc"),
         p("Costo de la canasta básica", "canasta-basica"),
         p("Inflación anual de Ecuador y de Estados Unidos", "inflacion-anual", "inflacion-eeuu"),
-        p("Precios al productor, variación anual", "inpp-interno-anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor y tipo de cambio real"),
-        p("Tipo de cambio efectivo real", "tipo-cambio-real"),
+        p("Precios al productor, variación anual", "inpp-interno-anual", "inpp-anual", "inpp-sin-petroleo-anual", seccion="Precios al productor"),
     ],
     "empleo": [
         p("Empleo adecuado o pleno, nacional", "adecuado-nacional", seccion="Dato mensual"),
@@ -675,12 +675,13 @@ PANELES = {
         p("Importaciones desde los principales orígenes", *[f"imp-de-{d[2]}" for d in ORIGENES], forma="comparacion"),
         p("Exportaciones de camarón y de productos mineros", "exp-camaron", "exp-mineros"),
         p("Comercio con Estados Unidos y China: exportaciones", "exp-a-eeuu", "exp-a-china"),
-        p("Volumen de exportaciones e importaciones", "vol-exp-total", "vol-imp-total", seccion="Precio y volumen del comercio exterior"),
+        p("Volumen de exportaciones e importaciones", "vol-exp-total", "vol-imp-total", seccion="Precios, volumen y tipo de cambio real"),
         p("Precios de exportación e importación", "ipx", "ipm"),
         p("Volumen de exportaciones por producto", *[f"vol-exp-{x[0]}" for x in VOL_EXP], forma="comparacion"),
         p("Precio de exportaciones por producto", *[f"precio-exp-{x[0]}" for x in VOL_EXP], forma="comparacion"),
         p("Volumen de importaciones por uso", *[f"vol-imp-{x[0]}" for x in VOL_IMP], forma="comparacion"),
         p("Índice de términos de intercambio", "terminos-intercambio"),
+        p("Tipo de cambio efectivo real", "tipo-cambio-real"),
         p("Cuenta corriente", "cuenta-corriente", forma="barras", seccion="Balanza de pagos trimestral"),
         p("Remesas de trabajadores recibidas", "remesas"),
         p("Componentes de la cuenta corriente", "bp-bienes", "bp-servicios", "bp-ingreso-primario", "bp-ingreso-secundario"),
@@ -755,13 +756,15 @@ PANELES = {
         p("Productivo: tasas efectivas", "tasa-empresarial", "tasa-pymes", "tasa-corporativo"),
         p("Cartera vencida del sistema financiero", "cartera-vencida"),
         p("Cartera vencida, en % de la cartera", "cartera-vencida-pct", "cartera-vencida-pct-bancos", "cartera-vencida-pct-cooperativas"),
+        p("Sistema de Pagos Interbancarios (SPI), monto mensual", "pagos-spi", seccion="Sistema de pagos"),
+        p("Cheques y Sistema de Cobros Interbancarios (SCI), monto mensual", "pagos-cheques", "pagos-sci"),
     ],
     "riesgo": [
-        p("Riesgo país, dato diario", "riesgo-pais-diario"),
+        p("Riesgo país, dato diario", "riesgo-pais-diario", seccion="Riesgo país y bonos soberanos"),
         p("Precio de los bonos soberanos, dato diario", "bono-2030", "bono-2034", "bono-2035", "bono-2039", "bono-2040"),
         p("Riesgo país, promedio del mes", "riesgo-pais-promedio"),
         p("Riesgo país, fin de mes", "riesgo-pais"),
-        p("Tasas internacionales de referencia", "fondos-federales", "tasa-prime"),
+        p("Tasas internacionales de referencia", "fondos-federales", "tasa-prime", seccion="Tasas de interés internacionales"),
         p("Tasa SOFR, dato diario", "sofr-diaria"),
     ],
 }
