@@ -1,6 +1,6 @@
 import { html } from "./grafico.js";
-import { $, color, datos, fallo, figura } from "./marco.js";
-import { fechaFin, fechaInicio, ultimo } from "./series.js";
+import { $, color, datos, fallo, fichaUrl, figura, valorTexto } from "./marco.js";
+import { fechaFin, fechaInicio, nombrePeriodo, ultimo } from "./series.js";
 import { control, rangoAUrl, rangoDeUrl } from "./tiempo.js";
 
 const FRANJA = { actividad: "#174f86", precios: "#97380c", empleo: "#045c4b", externo: "#4730a8", petroleo: "#6d4900", fiscal: "#862852", dinero: "#0b5a18", riesgo: "#932024" };
@@ -27,8 +27,19 @@ try {
     if (media) orden.at(-1).classList.add("ancha"); // el último, sin vecino, ocupa toda la fila
     g[1] = orden;
   }
-  $("#paneles").replaceChildren(...grupos.flatMap(([n, nodos], i) => [n ? html("h2", { clase: "corte", id: `s${i}` }, n) : null, html("div", { clase: "paneles" }, ...nodos)].filter(Boolean)));
-  if (grupos.length > 1) $("#indice").replaceChildren(...grupos.map(([n], i) => html("a", { href: `#s${i}` }, n)));
+  // Las secciones se pliegan. En celular solo abre la primera, o la que contiene el gráfico del enlace.
+  const pedido = location.hash ? decodeURIComponent(location.hash.slice(1)) : "", angosto = matchMedia("(max-width: 700px)").matches;
+  const abre = (i, nodos) => !angosto || (pedido && (pedido === `s${i}` || grupos.some((g) => g[1].some((x) => x.id === pedido))) ? pedido === `s${i}` || nodos.some((x) => x.id === pedido) : i === 0);
+  $("#paneles").replaceChildren(...grupos.map(([n, nodos], i) => (n ? html("details", { clase: "tramo", id: `s${i}`, open: abre(i, nodos) }, html("summary", {}, html("h2", { clase: "corte" }, n), html("span", {}, `${nodos.length} ${nodos.length === 1 ? "gráfico" : "gráficos"}`)), html("div", { clase: "paneles" }, ...nodos)) : html("div", { clase: "paneles" }, ...nodos))));
+  addEventListener("beforeprint", () => document.querySelectorAll(".tramo").forEach((d) => (d.open = true)));
+  const otras = catalogo.filter((s) => s.sector === actual.id && !usadas.includes(s));
+  if (grupos.length > 1) $("#indice").replaceChildren(...grupos.map(([n], i) => html("a", { href: `#s${i}`, onclick: () => (document.getElementById(`s${i}`).open = true) }, n)), ...(otras.length ? [html("a", { href: "#mas" }, "Más series")] : []));
+  if (otras.length) {
+    const fila = (s) => { const u = ultimo(s.ultimos); return html("li", {}, html("a", { href: fichaUrl(s.id) }, s.nombre), html("span", {}, html("strong", {}, valorTexto(s, u.valor)), html("small", {}, `${nombrePeriodo(u.periodo)}, ${s.unidad}`))); };
+    const visibles = otras.length <= 10 ? otras.length : 8, resto = otras.slice(visibles);
+    $("#mas").replaceChildren(html("h2", { clase: "corte" }, "Más series"), html("p", { clase: "unidad" }, `${otras.length} series de este sector que no tienen gráfico en esta página. Cada una abre su ficha, con gráfico, historia y descargas.`),
+      html("ul", { clase: "mas" }, ...otras.slice(0, visibles).map(fila)), ...(resto.length ? [html("details", {}, html("summary", {}, `Ver las ${resto.length} restantes`), html("ul", { clase: "mas" }, ...resto.map(fila)))] : []));
+  }
   // Una sola ventana para toda la página: termina en el dato más reciente del sector.
   const T = Math.max(...usadas.map((s) => fechaFin(ultimo(s.ultimos).periodo))), T0 = Math.min(...usadas.map((s) => fechaInicio(s.desde)));
   const CLAVES = ["3M", "6M", "1A", "3A", "5A", "10A", "TODO"], inicial = rangoDeUrl(new URLSearchParams(location.search), CLAVES, "5A");
